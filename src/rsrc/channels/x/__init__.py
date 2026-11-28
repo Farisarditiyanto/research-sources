@@ -309,7 +309,7 @@ def run_thread(args, ctx) -> dict:
     syndication = Client(min_interval=1, transport=ctx.transport, sleep=ctx.sleep)
     started = time.monotonic()
     try:
-        records = fx.thread(client, post_id, syndication_client=syndication)
+        records, parent = fx.thread(client, post_id, syndication_client=syndication)
     except HttpError as e:
         requests = client.requests_made + syndication.requests_made
         return env.envelope(CHANNEL, "thread", input, FX_BACKEND, error=env.error(e.code, str(e)),
@@ -327,6 +327,9 @@ def run_thread(args, ctx) -> dict:
         notes.append(f"FxTwitter may have cut the thread short. The numbering indicates {total} posts.")
     elif count == 1:
         notes.append("FxTwitter shows no self-thread for this post")
+    if parent:
+        author = parent["author"]
+        notes.append(f"Replies to @{author}: https://x.com/{author}/status/{parent['id']}")
     return env.envelope(CHANNEL, "thread", input, FX_BACKEND, map(to_item, records),
                         meta={"notes": notes, "attempts": [_attempt(FX_BACKEND, "ok", client, started)]})
 

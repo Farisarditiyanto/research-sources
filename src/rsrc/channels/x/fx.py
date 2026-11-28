@@ -35,7 +35,8 @@ TOMBSTONE_LABELS = {"deleted": "post deleted", "suspended": "author suspended", 
 FUTURE_POST = "The post ID encodes a creation date in the future according to the system UTC clock"
 TIMELINE_PAGE_MAX = 100  # FxTwitter's `count` limit for /2/profile/{handle}/statuses
 TIMELINE_MAX = 200  # posts per `x timeline`: about 10 requests
-ACCOUNT_RE = re.compile(r"^(?:(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/)?@?([A-Za-z0-9_]{1,15})"
+SCREEN_NAME = r"[A-Za-z0-9_]{1,15}"
+ACCOUNT_RE = re.compile(rf"^(?:(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/)?@?({SCREEN_NAME})"
                         r"(?:/(?:with_replies|media|highlights|articles|about))?/?(?:[?#].*)?$", re.IGNORECASE)
 # First path segments of x.com pages that are not accounts.
 NOT_ACCOUNTS = frozenset({"i", "home", "explore", "search", "settings", "notifications", "messages",
@@ -136,7 +137,7 @@ def read(client, arg, *, syndication_client=None) -> dict:
     return {"id": post_id, "error": message, "code": code}
 
 
-def thread(client, post_id: str, *, syndication_client=None) -> list[dict]:
+def thread(client, post_id: str, *, syndication_client=None) -> tuple[list[dict], dict | None]:
     if is_future_post(post_id):
         raise NotFound(FUTURE_POST)
     data, failure = fx_json(client, f"{FX_API}/thread/{post_id}", "thread", stop_on_missing=True)
@@ -173,8 +174,8 @@ def _no_thread(client, post_id: str, context: str, syndication_client) -> HttpEr
     return NetworkError(unconfirmed) if post["code"] == "network_error" else HttpError(unconfirmed)
 
 
-def validate_thread(statuses: object, post_id: str) -> list[dict]:
-    """Map an ordered FxTwitter status list to records or raise if it fails to form a self-thread."""
+def validate_thread(statuses: object, post_id: str) -> tuple[list[dict], dict | None]:
+    """Return the validated self-thread and its parent post if FxTwitter included it."""
     if not isinstance(statuses, list):
         raise HttpError("FxTwitter returned an unrecognized thread")
     records = {}
@@ -191,6 +192,8 @@ def validate_thread(statuses: object, post_id: str) -> list[dict]:
         author, parent = record["author"], record["reply_to_id"]
         if not isinstance(author, str) or not author.strip():
             raise HttpError(f"FxTwitter post {status_id} has no thread author")
+        if not re.fullmatch(SCREEN_NAME, author):
+            raise HttpError(f"FxTwitter post {status_id} has an invalid thread author")
         if parent is not None and not isinstance(parent, str):
             raise HttpError(f"FxTwitter post {status_id} has an invalid reply target")
         if records and parent not in records:
@@ -202,10 +205,20 @@ def validate_thread(statuses: object, post_id: str) -> list[dict]:
     if first["reply_to_id"] in records:
         raise HttpError(f"FxTwitter's first post {first['id']} replies within the thread")
     author = records[post_id]["author"].casefold()
-    for record in records.values():
+    ordered = list(records.values())
+    start = next(i for i, record in enumerate(ordered) if record["author"].casefold() == author)
+    ancestors = ordered[:start]
+    for parent, child in zip(ancestors, ordered[1:start + 1]):
+        if child["reply_to_id"] != parent["id"]:
+            raise HttpError(f"FxTwitter post {child['id']} does not reply to the previous ancestor in the thread")
+    ancestor_ids = {record["id"] for record in ancestors}
+    own = ordered[start:]
+    for record in own[1:]:
         if record["author"].casefold() != author:
             raise HttpError(f"FxTwitter post {record['id']} has a different author from the requested post")
-    return list(records.values())
+        if record["reply_to_id"] in ancestor_ids:
+            raise HttpError(f"FxTwitter post {record['id']} does not reply to an earlier post by the requested author")
+    return own, ancestors[-1] if ancestors else None
 
 
 def numbered_thread_total(records: list[dict]) -> int | None:
