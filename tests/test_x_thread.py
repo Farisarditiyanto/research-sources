@@ -90,6 +90,24 @@ def test_self_thread_started_under_another_authors_reply(run_x):
     ]
 
 
+def test_reply_to_a_reply_under_the_authors_own_post(run_x):
+    data = load(SERIES)
+    other = load(REPLY_FIXTURE)["status"]
+    first, second, *_ = data["thread"]
+    other["replying_to"] = {"status": first["id"]}
+    second["replying_to"] = {"status": REPLY}
+    data["thread"].insert(1, other)
+
+    code, result, _ = run_x(["thread", POST], FakeWeb(fx=[(200, data)]))
+
+    assert code == 0 and result["ok"]
+    assert [item["id"] for item in result["items"]] == POSTS[1:]
+    assert [item["author"] for item in result["items"]] == ["spermracing"] * 5
+    notes = result["meta"]["notes"]
+    assert notes[0] == "5 posts returned"
+    assert notes[-1] == f"Replies to @advprop: https://x.com/advprop/status/{REPLY}"
+
+
 @pytest.mark.parametrize("defect", [
     "foreign author", "broken prefix", "branch to ancestor", "invalid handle", "tombstone",
 ])
@@ -97,7 +115,7 @@ def test_invalid_thread_with_foreign_ancestors_is_rejected(run_x, defect):
     data = thread_with_foreign_ancestors()
     root, _, first_own, second_own, *_ = data["thread"]
     if defect == "foreign author":
-        second_own["author"]["screen_name"] = "advprop"
+        data["thread"][-1]["author"]["screen_name"] = "advprop"
     elif defect == "broken prefix":
         first_own["replying_to"]["status"] = root["id"]
     elif defect == "branch to ancestor":
@@ -129,7 +147,7 @@ def test_thread_notes_a_likely_cut_when_recorded_numbering_continues(run_x, star
 
 @pytest.mark.parametrize("defect, detail", [
     ("missing", f"does not contain the requested post {POST}"),
-    ("foreign author", f"post {POSTS[1]} has a different author"),
+    ("foreign author", f"post {POSTS[4]} has a different author"),
     ("broken chain", f"post {POSTS[1]} does not reply to an earlier post in the thread"),
     ("duplicate", f"repeated post {POSTS[0]}"),
     ("cycle", f"first post {POSTS[0]} replies within the thread"),
@@ -141,7 +159,7 @@ def test_invalid_thread_cannot_pass_as_a_result(run_x, defect, detail):
     if defect == "missing":
         del posts[3:]
     elif defect == "foreign author":
-        posts[1]["author"]["screen_name"] = "other"
+        posts[4]["author"]["screen_name"] = "other"
     elif defect == "broken chain":
         posts[1]["replying_to"]["status"] = POSTS[2]
     elif defect == "duplicate":
