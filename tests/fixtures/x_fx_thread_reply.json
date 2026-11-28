@@ -1,0 +1,69 @@
+{
+  "code": 200,
+  "status": {
+    "type": "status",
+    "id": "2102487830349992400",
+    "url": "https://x.com/advprop/status/2102487830349992400",
+    "author": {
+      "screen_name": "advprop"
+    },
+    "created_timestamp": 1790107135,
+    "text": "Two small corrections: the post doesn't benchmark GLM-4.7-Flash on one GPU against anyone. It's only there for the SWE-rebench result + we have ran it on sequences of 39k median, not on 4k.\n\nThe fuller comparison against Axolotl, NeMo AutoModel, Megatron Bridge, MS-SWIFT and Unsloth is in the docs: https://github.com/whitecircle/halo/blob/1bb9f7e4074bc8b0f1c0b2eaf89a0d42083f6141/agent-docs/optimization/throughput-benchmarks.md (multigpu too!)\n\nThat said, we should add more models and repros!! If you're seeing ~5% behind Axolotl on B200, could you share your config? We don't have B200s though, we ran everything on B300s.",
+    "likes": 13,
+    "reposts": 1,
+    "replies": 2,
+    "quotes": 1,
+    "views": 387,
+    "lang": "en",
+    "replying_to": {
+      "screen_name": "winglian",
+      "status": "2102430158158286938",
+      "url": "https://x.com/winglian/status/2102430158158286938",
+      "profile_url": "https://x.com/winglian"
+    }
+  },
+  "thread": [
+    {
+      "type": "status",
+      "id": "2102430158158286938",
+      "url": "https://x.com/winglian/status/2102430158158286938",
+      "author": {
+        "screen_name": "winglian"
+      },
+      "created_timestamp": 1790093385,
+      "text": "If you're curious why they only reported against TRL for their single GPU SFT on GLM Flash, it's because at that regime, they're still slower than Axolotl by about 5% (can't find any B300s, so using B200s). But hey, reporting benchmarks these days is just about cherry-picking data, right?",
+      "likes": 36,
+      "reposts": 2,
+      "replies": 3,
+      "quotes": 1,
+      "views": 5010,
+      "lang": "en",
+      "replying_to": null
+    },
+    {
+      "type": "status",
+      "id": "2102487830349992400",
+      "url": "https://x.com/advprop/status/2102487830349992400",
+      "author": {
+        "screen_name": "advprop"
+      },
+      "created_timestamp": 1790107135,
+      "text": "Two small corrections: the post doesn't benchmark GLM-4.7-Flash on one GPU against anyone. It's only there for the SWE-rebench result + we have ran it on sequences of 39k median, not on 4k.\n\nThe fuller comparison against Axolotl, NeMo AutoModel, Megatron Bridge, MS-SWIFT and Unsloth is in the docs: https://github.com/whitecircle/halo/blob/1bb9f7e4074bc8b0f1c0b2eaf89a0d42083f6141/agent-docs/optimization/throughput-benchmarks.md (multigpu too!)\n\nThat said, we should add more models and repros!! If you're seeing ~5% behind Axolotl on B200, could you share your config? We don't have B200s though, we ran everything on B300s.",
+      "likes": 13,
+      "reposts": 1,
+      "replies": 2,
+      "quotes": 1,
+      "views": 387,
+      "lang": "en",
+      "replying_to": {
+        "screen_name": "winglian",
+        "status": "2102430158158286938",
+        "url": "https://x.com/winglian/status/2102430158158286938",
+        "profile_url": "https://x.com/winglian"
+      }
+    }
+  ],
+  "author": {
+    "screen_name": "advprop"
+  }
+}

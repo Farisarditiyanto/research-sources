@@ -11,6 +11,8 @@ POSTS = [
     POST, "1917421756056494529", "1917421758036242715",
 ]
 ENDPOINT = f"https://api.fxtwitter.com/2/thread/{POST}"
+REPLY = "2102487830349992400"
+REPLY_FIXTURE = "x_fx_thread_reply.json"
 
 
 def test_thread_returns_posts_before_and_after_the_requested_post(run_x):
@@ -39,6 +41,76 @@ def test_thread_of_one_post_says_what_fxtwitter_found(run_x):
         "1 post returned", "FxTwitter shows no self-thread for this post",
     ]
     assert web.urls == [f"https://api.fxtwitter.com/2/thread/{post}"]
+
+
+def test_thread_of_a_reply_names_the_parent_post(run_x):
+    web = FakeWeb(fx=[(200, load(REPLY_FIXTURE))])
+    code, result, _ = run_x(["thread", REPLY], web)
+
+    assert code == 0 and result["ok"]
+    assert [(item["id"], item["author"]) for item in result["items"]] == [(REPLY, "advprop")]
+    assert result["meta"]["notes"] == [
+        "1 post returned",
+        "FxTwitter shows no self-thread for this post",
+        "Replies to @winglian: https://x.com/winglian/status/2102430158158286938",
+    ]
+    assert web.urls == [f"https://api.fxtwitter.com/2/thread/{REPLY}"]
+
+
+def test_thread_rejects_a_malformed_handle_that_casefolds_to_the_author(run_x):
+    data = load(REPLY_FIXTURE)
+    parent, requested = data["thread"]
+    parent["author"]["screen_name"] = "ſam"
+    requested["author"]["screen_name"] = "sam"
+
+    code, result, _ = run_x(["thread", REPLY], FakeWeb(fx=[(200, data)]))
+
+    assert code == 1 and not result["ok"] and result["items"] == []
+    assert result["error"]["code"] == "upstream_error"
+
+
+def thread_with_foreign_ancestors():
+    data = load(SERIES)
+    ancestors = load(REPLY_FIXTURE)["thread"]
+    data["thread"][0]["replying_to"] = {"status": REPLY}
+    data["thread"] = ancestors + data["thread"]
+    return data
+
+
+def test_self_thread_started_under_another_authors_reply(run_x):
+    data = thread_with_foreign_ancestors()
+    code, result, _ = run_x(["thread", POST], FakeWeb(fx=[(200, data)]))
+
+    assert code == 0 and result["ok"]
+    assert [item["id"] for item in result["items"]] == POSTS
+    assert [item["author"] for item in result["items"]] == ["spermracing"] * 6
+    assert result["meta"]["notes"] == [
+        "6 posts returned",
+        f"Replies to @advprop: https://x.com/advprop/status/{REPLY}",
+    ]
+
+
+@pytest.mark.parametrize("defect", [
+    "foreign author", "broken prefix", "branch to ancestor", "invalid handle", "tombstone",
+])
+def test_invalid_thread_with_foreign_ancestors_is_rejected(run_x, defect):
+    data = thread_with_foreign_ancestors()
+    root, _, first_own, second_own, *_ = data["thread"]
+    if defect == "foreign author":
+        second_own["author"]["screen_name"] = "advprop"
+    elif defect == "broken prefix":
+        first_own["replying_to"]["status"] = root["id"]
+    elif defect == "branch to ancestor":
+        second_own["replying_to"]["status"] = REPLY
+    elif defect == "invalid handle":
+        root["author"]["screen_name"] += " "
+    else:
+        root["type"] = "tombstone"
+
+    code, result, _ = run_x(["thread", POST], FakeWeb(fx=[(200, data)]))
+
+    assert code == 1 and not result["ok"] and result["items"] == []
+    assert result["error"]["code"] == "upstream_error"
 
 
 @pytest.mark.parametrize("start, end, requested_index", [(0, 5, 3), (0, 1, 0), (3, 4, 3)])
