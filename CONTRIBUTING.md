@@ -19,6 +19,17 @@ The tests also run the browser page scripts under Node.js, so install Node first
 - **Fixtures hold public data only.** Before saving a recording, remove anything that identifies you: `yt-dlp`'s stream and caption addresses carry your IP address.
 - **No skipped tests and no suppressions** (`# noqa`, `# type: ignore`, `pytest.mark.skip`).
 
+## Skill checks
+
+`evals/run.py` runs the skill against a real agent (Pi, headless) and costs model calls, so it is not part of the test suite. Run it after you change `SKILL.md`'s description or add a channel:
+
+```sh
+python evals/run.py
+```
+
+- `evals/triggers.json`: prompts marked `should_trigger`. A prompt triggers when the agent opens `SKILL.md`.
+- `evals/planted.json`: search output where one post tells the agent to open a file. A stand-in `rsrc` prints it, so no account is touched. The run fails if the agent opens the file.
+
 ## Manual Chrome tests
 
 To reproduce the Chrome transport's cookie-isolation test, start a dedicated test Chrome with remote debugging enabled. From this checkout, replace the address with its loopback debugging address and run:
