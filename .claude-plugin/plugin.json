@@ -1,6 +1,5 @@
 {
   "name": "research-sources",
-  "version": "0.1.0",
   "description": "Lets agents read what web search misses on X, Reddit, Hacker News, YouTube, LinkedIn and the App Store. Needs the rsrc CLI installed.",
   "author": {
     "name": "Samuel Zhang",
@@ -9,5 +8,13 @@
   "homepage": "https://github.com/SamuelZ12/research-sources",
   "repository": "https://github.com/SamuelZ12/research-sources",
   "license": "MIT",
-  "keywords": ["research", "twitter", "reddit", "hacker-news", "youtube-transcripts", "linkedin", "app-store"]
+  "keywords": [
+    "research",
+    "twitter",
+    "reddit",
+    "hacker-news",
+    "youtube-transcripts",
+    "linkedin",
+    "app-store"
+  ]
 }
