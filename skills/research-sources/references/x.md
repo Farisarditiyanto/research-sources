@@ -72,7 +72,17 @@ Keep signed-in volume low. Per question, use one windowed Latest search and at m
 
 Done when every claim traces to a post URL from `items`, and each window searched is represented or noted as empty.
 
-Query operators pass through to X: `"exact phrase"`, `from:`, `to:`, `@handle`, `filter:replies`, `-filter:replies`, `min_faves:10`, `min_replies:5`, `min_retweets:5`, `lang:en`, `url:github.com`, `A OR B`, `-word`.
+Query operators pass through to X: `"exact phrase"`, `from:`, `to:`, `@handle`, `filter:replies`, `-filter:replies`, `min_faves:10`, `min_replies:5`, `min_retweets:5`, `lang:en`, `url:github.com`, `A OR B`, `-word`, `filter:media`, `filter:links`, `filter:has_engagement` (at least one like, reply or repost).
+
+Operators that answer a question no other command does:
+
+| Question | Query |
+| --- | --- |
+| Who quoted this post? | `quoted_tweet_id:<post ID>` |
+| Every reply in a conversation, newest first | `conversation_id:<ID of its first post>` |
+| An account's own threads | `from:<handle> filter:self_threads` |
+| Quote posts about a topic | `<words> filter:quote` |
+| Posts by members of a public List | `list:<List ID>` |
 
 Give dates only through `--since` and `--until` (YYYY-MM-DD, UTC). `--until` is exclusive, so `--until 2026-11-01` covers October 31. A query that combines date flags with `since:` or `until:` returns `usage`.
 
