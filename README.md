@@ -34,7 +34,14 @@ Then give your agent the [skill](skills/research-sources/SKILL.md), which says w
 npx skills add SamuelZ12/research-sources
 ```
 
-Without Node.js, copy the `skills/research-sources` folder into the folder your agent loads skills from. Then ask something like "What is Hacker News saying about Claude Code this month?"
+Claude Code and Codex can also install it as a plugin:
+
+```sh
+claude plugin marketplace add SamuelZ12/research-sources && claude plugin install research-sources@research-sources
+codex plugin marketplace add SamuelZ12/research-sources && codex plugin add research-sources@research-sources
+```
+
+Otherwise, copy the `skills/research-sources` folder into the folder your agent loads skills from. Then ask something like "What is Hacker News saying about Claude Code this month?"
 
 ## Sources
 

@@ -1,0 +1,14 @@
+{
+  "name": "research-sources",
+  "description": "The research-sources skill for the rsrc CLI.",
+  "owner": {
+    "name": "Samuel Zhang"
+  },
+  "plugins": [
+    {
+      "name": "research-sources",
+      "source": "./",
+      "description": "Lets agents read what web search misses on X, Reddit, Hacker News, YouTube, LinkedIn and the App Store. Needs the rsrc CLI installed."
+    }
+  ]
+}
