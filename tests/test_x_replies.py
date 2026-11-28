@@ -57,18 +57,52 @@ def test_rejects_another_conversation_even_when_no_replies(run):
         assert code == 1 and env["error"]["code"] == "url_mismatch" and not lines
 
 
-def test_reply_chains_are_skipped_and_do_not_use_the_limit(run):
-    page = extra_page("101", "102", "103", "106")
-    page["replies"][1]["replying_to"]["status"] = "101"
-    page["replies"][2]["replying_to"]["status"] = "102"
-    page["replies"][3]["replying_to"]["status"] = "777"  # a reply to a deleted reply
-    later = extra_page("104")
-    later["replies"].insert(0, {"id": "105", "text": "reply 105", "author": {"screen_name": "r"},
-                                "replying_to": {"status": "103"}})
-    page["cursor"] = {"bottom": "more"}
-    code, lines, _ = run([ROOT, "--limit", "2"], FakeFx([(200, page), (200, later)]))
+@pytest.mark.parametrize("limit", [2, 100])
+def test_reply_chains_use_the_limit_and_orphans_are_skipped(run, limit):
+    page = conversation()
+    direct, orphan, orphan_child, child, grandchild = page["replies"][:5]
+    orphan["replying_to"]["status"] = "777"
+    orphan_child["replying_to"]["status"] = orphan["id"]
+    child["replying_to"]["status"] = direct["id"]
+    grandchild["replying_to"]["status"] = child["id"]
+    page["replies"] = [direct, orphan, orphan_child, child, grandchild]
+    fake = FakeFx([(200, page), (200, extra_page())])
+
+    code, lines, _ = run([ROOT, "--limit", str(limit)], fake)
+
     assert code == 0
-    assert [r["id"] for r in lines] == ["101", "104"]
+    assert [r["id"] for r in lines] == [r["id"] for r in (direct, child, grandchild)][:limit]
+    assert len(fake.urls) == (1 if limit == 2 else 2)
+
+
+def test_later_page_links_only_to_accepted_replies(run):
+    first = conversation()
+    direct, orphan, orphan_child, child = first["replies"][:4]
+    orphan["replying_to"]["status"] = "777"
+    orphan_child["replying_to"]["status"] = orphan["id"]
+    child["replying_to"]["status"] = direct["id"]
+    first["replies"] = [direct, orphan]
+    second = {"code": 200, "replies": [direct, orphan_child, child]}
+
+    code, lines, _ = run([ROOT], FakeFx([(200, first), (200, second)]))
+
+    assert code == 0
+    assert [r["id"] for r in lines] == [direct["id"], child["id"]]
+
+
+@pytest.mark.parametrize("null_entry", [False, True])
+def test_reply_without_id_is_rejected(run, null_entry):
+    first = conversation()
+    direct, missing_id, detached = first["replies"][:3]
+    first["replies"] = [direct]
+    del missing_id["id"]
+    detached["replying_to"] = None
+    second = {"code": 200, "replies": [None if null_entry else missing_id, detached]}
+
+    code, lines, env = run([ROOT], FakeFx([(200, first), (200, second)]))
+
+    assert code == 1 and [reply["id"] for reply in lines] == [direct["id"]]
+    assert env["error"]["code"] == "upstream_error"
 
 
 def test_wrong_parent_on_a_later_page_keeps_only_verified_replies(run):
