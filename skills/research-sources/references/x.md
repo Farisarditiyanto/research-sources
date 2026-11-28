@@ -65,7 +65,7 @@ Keep signed-in volume low. Per question, use one windowed Latest search and at m
    ```
    `--since` splits the range into 7-day windows (`--window-days`), newest first, ending today unless `--until` is given. When Latest is thin or noisy, run one `--top` pass with the same query and the same `--since` and `--until`. It is a separate command with its own `--max-requests` budget, and it returns higher-engagement posts.
 2. **Sort the signal.** A post is an opinion only when it states a view or an experience. Announcements, release bots, link roundups, giveaways and bare "which is better?" questions are context.
-3. **Expand the conversations that matter.** Replies carry most of the disagreement. `x replies` returns direct replies only, ranked by likes (`--rank recency` for newest), up to `--limit`.
+3. **Expand the conversations that matter.** `x replies` returns direct replies and their reply chains in FxTwitter's order, ranked by likes (`--rank recency` for newest). Each reply counts toward `--limit`. A direct reply has the requested post ID in `raw.reply_to_id`. A reply to a reply has its parent's ID there.
 4. **Quote from tool output only.**
 
 Done when every claim traces to a post URL from `items`, and each window searched is represented or noted as empty.

@@ -227,16 +227,16 @@ class Mismatch(HttpError):
 
 
 def replies(client, post_id, rank="likes", limit=100):
-    """Yield up to `limit` direct replies to a post, following FxTwitter's conversation cursor.
+    """Yield up to `limit` replies and chained replies in FxTwitter's conversation order.
 
-    FxTwitter lists reply chains inline: a reply to a reply follows its parent. Those are skipped,
-    as is a reply whose parent is missing from the listing (for example, deleted). A page of new
-    replies none of which reaches the post through an earlier reply raises Mismatch.
+    FxTwitter lists replies after their parents. A reply must link to the post or to an
+    accepted reply. A page with new replies but no accepted replies raises Mismatch.
 
     Stops on a missing or repeated cursor or a page with no new replies. A 404 that outlasts the
     retries raises NotFound: no such post.
     """
     seen, cursor, returned = {post_id}, None, 0
+    linked = {post_id}
     while True:
         params = {"ranking_mode": rank} | ({"cursor": cursor} if cursor else {})
         data, failure = fx_json(client, f"{FX_API}/conversation/{post_id}?{urlencode(params)}", "replies")
@@ -244,27 +244,29 @@ def replies(client, post_id, rank="likes", limit=100):
             raise failure.error(f"fxtwitter conversation {post_id}", missing=True)
         if "status" in data and (not isinstance(data["status"], dict) or data["status"].get("id") != post_id):
             raise Mismatch(f"FxTwitter returned a different conversation from {post_id}")
-        page, linked = {}, set(seen)
+        seen_before = len(seen)
+        accepted = []
         for status in data["replies"]:
+            reply_id = status.get("id") if isinstance(status, dict) else None
+            if not isinstance(reply_id, str) or not re.fullmatch(r"[0-9]{1,20}", reply_id):
+                raise HttpError("FxTwitter returned a reply without a valid post ID")
+            if reply_id in seen:
+                continue
             record = status_record(status)
-            if record["id"] in seen or record["id"] in page:
-                continue
-            page[record["id"]] = record
+            seen.add(reply_id)
             if record["reply_to_id"] in linked:
-                linked.add(record["id"])
-        if page and len(linked) == len(seen):
+                linked.add(reply_id)
+                accepted.append(record)
+        new_replies = len(seen) > seen_before
+        if new_replies and not accepted:
             raise Mismatch(f"FxTwitter returned replies that do not identify {post_id} as their parent")
-        added = len(page)
-        seen.update(page)
-        for record in page.values():
-            if record["reply_to_id"] != post_id:
-                continue
+        for record in accepted:
             returned += 1
             yield record
             if returned >= limit:
                 return
         next_cursor = (data.get("cursor") or {}).get("bottom")
-        if not next_cursor or next_cursor == cursor or added == 0:
+        if not next_cursor or next_cursor == cursor or not new_replies:
             return
         cursor = next_cursor
 
