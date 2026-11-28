@@ -206,7 +206,11 @@ def validate_thread(statuses: object, post_id: str) -> tuple[list[dict], dict | 
         raise HttpError(f"FxTwitter's first post {first['id']} replies within the thread")
     author = records[post_id]["author"].casefold()
     ordered = list(records.values())
-    start = next(i for i, record in enumerate(ordered) if record["author"].casefold() == author)
+    # The author's posts from the last post by anyone else on: a reply to a commenter under the
+    # author's own post starts there too.
+    start = max((i + 1 for i, record in enumerate(ordered) if record["author"].casefold() != author), default=0)
+    if start > list(records).index(post_id):
+        raise HttpError(f"FxTwitter post {ordered[start - 1]['id']} has a different author from the requested post")
     ancestors = ordered[:start]
     for parent, child in zip(ancestors, ordered[1:start + 1]):
         if child["reply_to_id"] != parent["id"]:
@@ -214,8 +218,6 @@ def validate_thread(statuses: object, post_id: str) -> tuple[list[dict], dict | 
     ancestor_ids = {record["id"] for record in ancestors}
     own = ordered[start:]
     for record in own[1:]:
-        if record["author"].casefold() != author:
-            raise HttpError(f"FxTwitter post {record['id']} has a different author from the requested post")
         if record["reply_to_id"] in ancestor_ids:
             raise HttpError(f"FxTwitter post {record['id']} does not reply to an earlier post by the requested author")
     return own, ancestors[-1] if ancestors else None
