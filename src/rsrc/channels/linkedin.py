@@ -4,7 +4,7 @@ import re
 import time
 from datetime import datetime
 from html.parser import HTMLParser
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from rsrc import envelope as env, http
 
@@ -94,9 +94,16 @@ class PostPage(HTMLParser):
             except ValueError:
                 return
             graph = post.get("@graph") if isinstance(post, dict) else None
-            for record in graph if isinstance(graph, list) else []:
-                if isinstance(record, dict) and record.get("@type") == "Person":
-                    self.people.append(record)
+            # A profile's Person record sits in the @graph list or, on some pages, under a ProfilePage's mainEntity.
+            for record in [post, *(graph if isinstance(graph, list) else [])]:
+                if not isinstance(record, dict):
+                    continue
+                main = record.get("mainEntity")
+                for person in (record, main if record.get("@type") == "ProfilePage" else None):
+                    if isinstance(person, dict) and person.get("@type") == "Person" and not any(
+                            person == seen or (person.get("url") and person.get("url") == seen.get("url"))
+                            for seen in self.people):
+                        self.people.append(person)
             # LinkedIn labels posts with several schema types (SocialMediaPosting, VideoObject,
             # DiscussionForumPosting). The record that names a post address is the post.
             if isinstance(post, dict) and isinstance(post.get("@type"), str):
@@ -271,38 +278,45 @@ def parse_profile(status, headers, body, slug):
                             "The profile is missing or hidden from logged-out readers.")
     if status >= 500 or not body.lstrip().startswith(b"<"):
         raise http.HttpError(f"LinkedIn failed to answer the profile request (HTTP {status}).")
-    if status != 200 or page.page_key != "public_profile_v3_desktop" or len(page.people) != 1:
+    if status != 200 or page.page_key != "public_profile_v3_desktop" or len(page.people) > 1:
         if page.page_key != "public_profile_v3_desktop":
             raise http.Blocked(f"LinkedIn returned a page without a readable public profile (HTTP {status}). {WAIT}")
         raise http.HttpError(f"LinkedIn returned a profile page this reader could not parse (HTTP {status}).")
-    person = page.people[0]
+    # Profiles with public posts carry no Person record; the summary line in the meta description always appears.
+    person = page.people[0] if page.people else {}
     try:
-        named = {profile_target(value).lower() for value in (page.canonical, string(person.get("url"))) if value}
-        canonical = profile_target(page.canonical or string(person.get("url")))
+        named = {profile_target(value).lower() for value in (page.canonical, page.meta.get("og:url", ""),
+                                                             string(person.get("url"))) if value}
+        canonical = profile_target(page.canonical or page.meta.get("og:url") or string(person.get("url")))
     except Failure:
         raise http.HttpError("The profile page has no identifiable address.") from None
     if named != {slug.lower()}:
         raise Failure("url_mismatch", "The public page identifies a different profile.")
-    name = string(person.get("name"))
-    if not name:
-        raise http.HttpError("The public profile lacks a name.")
+    summary = summary_fields(page.meta.get("description", ""))
+    name = string(person.get("name")) or summary.get("name")
+    if not name or not (person or summary):
+        # A country host can write the summary in its own language, which this reader does not parse.
+        raise http.HttpError("The public profile lacks a name, or a profile record or English summary line.")
     address = person.get("address") if isinstance(person.get("address"), dict) else {}
     jobs = [{"name": string(org.get("name")) or None, "url": string(org.get("url")) or None,
              "location": string(org.get("location")) or None}
             for org in listed(person.get("worksFor")) if isinstance(org, dict)]
+    jobs = [job for job in jobs if (job["name"] or "").strip("-") or job["url"]]
+    if not jobs and summary.get("experience"):
+        jobs = [{"name": summary["experience"], "url": None, "location": None}]
     schools = []
     for org in listed(person.get("alumniOf")):
         if isinstance(org, dict):
             role = org.get("member") if isinstance(org.get("member"), dict) else {}
             schools.append({"name": string(org.get("name")) or None, "url": string(org.get("url")) or None,
                             "start": role.get("startDate"), "end": role.get("endDate")})
+    schools = [school for school in schools if any(school.values())]
+    if not schools and summary.get("education"):
+        schools = [{"name": summary["education"], "url": None, "start": None, "end": None}]
     image = person.get("image") if isinstance(person.get("image"), dict) else {}
-    connections = re.search(r"· ([\d,]+\+?) connections? on LinkedIn\. View [^·]*$", page.meta.get("description", ""))
-    raw = {"kind": "profile", "location": string(address.get("addressLocality")) or None,
-           "works_for": [job for job in jobs if job["name"] or job["url"]],
-           "education": [school for school in schools if any(school.values())],
-           "connections": connections[1] if connections else None,
-           "image": string(image.get("contentUrl")) or None}
+    raw = {"kind": "profile", "location": string(address.get("addressLocality")) or summary.get("location"),
+           "works_for": jobs, "education": schools, "connections": summary.get("connections"),
+           "image": string(image.get("contentUrl")) or page.meta.get("og:image") or None}
     engagement = {}
     for stat in listed(person.get("interactionStatistic")):
         count = stat.get("userInteractionCount") if isinstance(stat, dict) else None
@@ -311,15 +325,55 @@ def parse_profile(status, headers, body, slug):
             engagement["followers"] = count
     notes = ["A logged-out profile page shows no headline, and names only the first school; "
              "other education entries carry years only."]
+    if not person:
+        notes.append("This page has no structured profile record: company, school and location come from its "
+                     "one-line summary, without dates, and the follower count is missing.")
     item = env.item(id=canonical, url=f"https://www.linkedin.com/in/{quote(canonical, safe='')}", author=name,
-                    title=string(page.meta.get("og:title")) or None, text=string(person.get("description")) or None,
+                    title=string(page.meta.get("og:title")) or None,
+                    text=string(person.get("description")) or summary.get("about"),
                     engagement=engagement, raw=raw, source="linkedin")
     return [item], notes
 
 
+def summary_fields(description):
+    """Split LinkedIn's profile summary: "About… · Experience: X · Education: Y · Location: Z ·
+    500+ connections on LinkedIn. View NAME’s profile on LinkedIn, …". The last segment is LinkedIn's own."""
+    parts = [part.strip() for part in description.split(" · ")]
+    tail = re.match(r"([\d,]+\+?) connections? on LinkedIn\.(?: View (.+?)['’]s profile on LinkedIn)?", parts[-1])
+    if not tail:
+        return {}
+    fields = {"connections": tail[1]}
+    if tail[2]:
+        fields["name"] = tail[2].strip()
+    labeled = [index for index, part in enumerate(parts[:-1]) if re.match(r"(Experience|Education|Location): ", part)]
+    for index in labeled:
+        key, _, value = parts[index].partition(": ")
+        if value.strip(" ·-"):
+            fields[key.lower()] = value.strip()
+    about = " · ".join(parts[:labeled[0] if labeled else -1]).strip()
+    if about:
+        fields["about"] = about
+    return fields
+
+
+def regional_copy(status, headers, slug):
+    """The address of a redirect to the same profile on a country host, else None."""
+    if status not in (301, 302, 303, 307, 308):
+        return None
+    location = next((value for key, value in headers.items() if key.lower() == "location"), "")
+    try:
+        location = urljoin("https://www.linkedin.com/", location)
+        regional = re.fullmatch(r"(?!www\.)[a-z]{2}\.linkedin\.com", urlsplit(location).netloc, re.I | re.ASCII)
+        if regional and profile_target(location).lower() == slug.lower():
+            return f"https://{regional[0].lower()}/in/{quote(slug, safe='')}"
+    except (Failure, ValueError):
+        pass
+    return None
+
+
 def run_profile(args, ctx):
     transport = http.single_hop_transport if ctx.transport is http.urllib_transport else ctx.transport
-    client = http.Client(min_interval=3, max_requests=1, transport=transport)
+    client = http.Client(min_interval=3, max_requests=2, transport=transport, sleep=ctx.sleep)
     start = time.monotonic()
     items, notes, attempts, error = [], [], [], None
     try:
@@ -327,10 +381,15 @@ def run_profile(args, ctx):
         url = f"https://www.linkedin.com/in/{quote(slug, safe='')}"
         # Measured Nov 2026: LinkedIn answers a link-preview crawler with the public profile and other agents with 999.
         status, headers, body = client.request_with_headers("GET", url, {"User-Agent": PREVIEW_AGENT})
+        moved = regional_copy(status, headers, slug)
+        if moved:
+            # Some members' profiles live on a country host (in.linkedin.com); the same profile, one more request.
+            status, headers, body = client.request_with_headers("GET", moved, {"User-Agent": PREVIEW_AGENT})
         items, notes = parse_profile(status, headers, body, slug)
     except http.HttpError as exc:
         error = env.error(exc.code, str(exc))
     if client.requests_made:
-        attempts.append(env.attempt(BACKEND, error["code"] if error else "ok", 1, env.elapsed_ms(start)))
+        attempts.append(env.attempt(BACKEND, error["code"] if error else "ok", client.requests_made,
+                                    env.elapsed_ms(start)))
     return env.envelope("linkedin", "profile", None, BACKEND if attempts else None, items, error=error,
                         meta={"attempts": attempts, "notes": notes})

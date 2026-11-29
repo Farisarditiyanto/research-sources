@@ -10,6 +10,7 @@ The one item has the name in `author`, the About text (cut short by LinkedIn) in
 
 - The logged-out page has no headline, no job titles and no dates on jobs. Only the first school has a name; later ones carry years only.
 - The read identifies itself as a link-preview crawler, because LinkedIn answers other logged-out clients with HTTP 999. LinkedIn can close this route without notice; then the command fails with `blocked`.
+- Some pages have no structured record. Then `works_for`, `education` and `location` come from the page's one-line summary, without dates or links, and followers are missing; `meta.notes` says so.
 - `works_for` keeps LinkedIn's order, which usually puts the current company first. Do not call it a job history.
 
 ## Posts

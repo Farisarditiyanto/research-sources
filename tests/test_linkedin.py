@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -155,7 +156,8 @@ def test_profile_rejects_before_request(capsys, url):
     ((301, {"Location": "https://www.linkedin.com/in/alex-example-12345/"}, b""), "blocked"),
     ((200, b"<title>Sign in | LinkedIn</title>"), "auth_failed"),
     ((200, b"<html>"), "blocked"),
-    ((200, PROFILE.replace(b'"@type":"Person","address"', b'"@type":"Thing","address"')), "upstream_error"),
+    ((200, re.sub(rb',\{"@context":"http://schema.org","@type":"Person".*?\}\]\}</script>', b"]}</script>", PROFILE,
+                  flags=re.S).replace(b"connections on LinkedIn. View", b"relations. Consultez")), "upstream_error"),
     ((200, PROFILE.replace(b"in/alex-example-12345", b"in/someone-else")), "url_mismatch"),
 ])
 def test_profile_unreadable(capsys, answer, expected):
@@ -216,3 +218,72 @@ def test_profile_connections_from_linkedin_suffix(capsys):
     page = PROFILE.replace(b"Building agents for everyone. \xc2\xb7 Experience", b"Hi \xc2\xb7 10 connections on LinkedIn \xc2\xb7 Experience")
     _, out, _ = read_profile(capsys, PROFILE_URL, (200, page))
     assert out["items"][0]["raw"]["connections"] == "500+"
+
+
+def test_profile_without_person_record(capsys):
+    """A profile with public posts has no Person record; the summary line still names the essentials."""
+    page = re.sub(rb',\{"@context":"http://schema.org","@type":"Person".*?\}\]\}</script>', b"]}</script>", PROFILE, flags=re.S)
+    page = page.replace(b'<link rel="canonical"', b'<meta property="og:image" content="https://media.example.test/og.jpg">\n<link rel="canonical"')
+    assert b'"@type":"Person","address"' not in page
+    code, out, _ = read_profile(capsys, PROFILE_URL, (200, page))
+    [person] = out["items"]
+    assert code == 0 and person["author"] == "Alex Example" and person["text"] == "Building agents for everyone."
+    assert person["engagement"] == {} and person["raw"]["connections"] == "500+"
+    assert person["raw"]["works_for"] == [{"name": "Example Labs", "url": None, "location": None}]
+    assert person["raw"]["education"][0]["name"] == "Example University" and person["raw"]["location"] == "San Francisco"
+    assert person["raw"]["image"] == "https://media.example.test/og.jpg"
+    assert "no structured profile record" in out["meta"]["notes"][1]
+
+
+def test_profile_follows_country_host_once(capsys):
+    answers = iter([(301, {"Location": "https://in.linkedin.com/in/alex-example-12345"}, b""), (200, PROFILE)])
+    calls = []
+
+    def send(method, address, headers, body):
+        calls.append(address)
+        return next(answers)
+
+    ctx = cli.Context(environ={}, transport=send, runner=lambda *_: pytest.fail("opened browser"), sleep=lambda _: None)
+    code = cli.main(["linkedin", "profile", PROFILE_URL], ctx)
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and calls == ["https://www.linkedin.com/in/alex-example-12345",
+                                   "https://in.linkedin.com/in/alex-example-12345"]
+    assert out["meta"]["attempts"][0]["requests"] == 2
+
+
+def test_profile_person_under_profile_page(capsys):
+    """Some pages wrap the Person record in a top-level ProfilePage's mainEntity instead of the @graph list."""
+    person = re.search(rb'\{"@context":"http://schema.org","@type":"Person".*?\}(?=\]\}</script>)', PROFILE, re.S)[0]
+    page = PROFILE.replace(b"," + person + b"]}", b'],"@type":"ProfilePage","mainEntity":' + person + b"}")
+    assert b'"mainEntity"' in page
+    code, out, _ = read_profile(capsys, PROFILE_URL, (200, page))
+    assert code == 0 and out["items"][0]["engagement"] == {"followers": 2607}
+    assert out["items"][0]["raw"]["education"][0]["start"] == 2018
+
+
+@pytest.mark.parametrize("description,expected", [
+    ("Engineer · Open-source maintainer · Experience: Example Labs · 500+ connections on LinkedIn. "
+     "View Alex's profile on LinkedIn, a community.",
+     {"about": "Engineer · Open-source maintainer", "experience": "Example Labs", "connections": "500+", "name": "Alex"}),
+    ("10 connections on LinkedIn. View my work · Location: Leeds · 1 connection on LinkedIn. View Alex’s profile on LinkedIn",
+     {"about": "10 connections on LinkedIn. View my work", "location": "Leeds", "connections": "1", "name": "Alex"}),
+    ("Experience: - · Location: Paris · 500+ relations. Consultez le profil", {}),
+    ("Location: Leeds · 500+ connections on LinkedIn. View the profile", {"connections": "500+", "location": "Leeds"}),
+])
+def test_profile_summary_line(description, expected):
+    from rsrc.channels import linkedin
+    assert linkedin.summary_fields(description) == expected
+
+
+@pytest.mark.parametrize("location,follows", [
+    ("//in.linkedin.com/in/alex-example-12345", True),
+    ("https://CA.linkedin.com/in/ALEX-example-12345?trk=x", True),
+    ("https://linkedin.com/in/alex-example-12345", False),
+    ("https://in.linkedin.com/in/someone-else", False),
+])
+def test_profile_regional_redirect_rules(location, follows):
+    from rsrc.channels import linkedin
+    found = linkedin.regional_copy(303, {"location": location}, "alex-example-12345")
+    assert bool(found) is follows
+    if found:
+        assert found.endswith(".linkedin.com/in/alex-example-12345") and "?" not in found
