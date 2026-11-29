@@ -1,6 +1,6 @@
 ---
 name: research-sources
-description: Use for direct reads or searches web search misses on X/Twitter, LinkedIn posts, Reddit and Hacker News, YouTube videos and transcripts, or Apple App Store reviews. Also checks which sources work.
+description: Use for direct reads or searches web search misses on X/Twitter, LinkedIn posts, Instagram posts and reels, Reddit and Hacker News, YouTube videos and transcripts, or Apple App Store reviews. Also checks which sources work.
 ---
 
 # research-sources (`rsrc`)
@@ -28,6 +28,7 @@ Before your first command on a channel, read that channel's file. The files are 
 | One YouTube video: its details and its transcript | `rsrc youtube read URL_OR_ID [--words 5000]` | `references/youtube.md` |
 | App Store listings and written reviews in a storefront | `rsrc appstore search NAME [--country CC]`, `rsrc appstore read ID_OR_URL_OR_NAME [--country CC] [--sort helpful] [--limit N] [--max-requests N]` | `references/appstore.md` |
 | A public LinkedIn post and its comments | `rsrc linkedin read URL` | `references/linkedin.md` |
+| A public Instagram post or reel and its media | `rsrc instagram read URL [--download DIR]` | `references/instagram.md` |
 | Which channels work right now | `rsrc check [CHANNEL …]` | "Act on the result" below |
 
 No command searches several sites at once. For "what are people saying about TOPIC lately", choose channels by question from the table. Nothing merges, ranks or filters across channels: each list is that site's own results in that site's order. For "A vs B", search each side.
@@ -76,6 +77,7 @@ The channel's file lists the messages that change an action below. Check it befo
 - **Reddit.** `rate_limited` or `blocked` stops all Reddit access: `rsrc reddit` and any Reddit page in Ego, which share the same browser and account.
 - **YouTube.** `rate_limited` or `blocked` stops all `rsrc youtube`, search and `check youtube` included. A `source_blocked` transcript status counts as `blocked`.
 - **LinkedIn.** `blocked`, `rate_limited` or `auth_failed` stops LinkedIn access, including `check linkedin` and a bare `rsrc check`, which read a public post.
+- **Instagram.** `blocked`, `rate_limited` or `auth_failed` stops Instagram reads and `check instagram`. The public read needs no login.
 - **Hacker News and the App Store.** `rate_limited` stops the whole channel.
 
-**Check.** After an unexpected failure, check the affected channel by name. Skip channels already stopped. A bare `rsrc check` probes a public LinkedIn post, a public App Store search, the HN front page, YouTube metadata through yt-dlp, local X settings and the local Ego Lite connection (without Ego Lite, one archived Reddit thread from Arctic Shift). `--live-x` adds a public post read, and a FxTwitter search if FxTwitter is in the search order. It never proves signed-in X search. `--live-reddit` adds a Reddit search page in Ego Lite.
+**Check.** After an unexpected failure, check the affected channel by name. Skip channels already stopped. A bare `rsrc check` probes a public LinkedIn post, a public App Store search, the HN front page, YouTube metadata through yt-dlp, local X settings and the local Ego Lite connection (without Ego Lite, one archived Reddit thread from Arctic Shift). `--live-x` adds a public post read, and a FxTwitter search if FxTwitter is in the search order. It never proves signed-in X search. `--live-reddit` adds a Reddit search page in Ego Lite. `rsrc check instagram` probes one public post and its FastDL media links. The bare check skips Instagram.

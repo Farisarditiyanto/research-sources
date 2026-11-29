@@ -1,0 +1,46 @@
+function readState({ markers, wait }) {
+  const visible = selector => [...document.querySelectorAll(selector)].filter(node =>
+    node.getClientRects().length && getComputedStyle(node).visibility === "visible");
+  const links = visible('a[href^="https://media.fastdl.app/get?"]').map(node => node.href);
+  const message = visible(".error-message__text").map(node => node.innerText).join(" ").slice(0, 500);
+  const blocked = visible(".captcha-component, .turnstile-component").length > 0 ||
+    markers.some(marker => document.title.toLowerCase().includes(marker));
+  const refusals = [401, 403, 429];
+  const apiRefusal = performance.getEntriesByType("resource")
+    .find(entry => entry.name.startsWith("https://api-wh.fastdl.app/") && refusals.includes(entry.responseStatus));
+  const status = apiRefusal?.responseStatus || performance.getEntriesByType("navigation")[0]?.responseStatus;
+  if (wait && !links.length && !message && !blocked && !refusals.includes(status)) return null;
+  return { links, message, blocked, status };
+}
+
+const isTimeout = error => /timed?\s*out|timeout/i.test(String(error));
+
+const task = await taskSpace(INPUT.space);
+let state;
+try {
+  const page = task.page("p1");
+  const args = { markers: INPUT.block_markers };
+  await page.goto("https://fastdl.app/en", { timeout: 15000 });
+  state = await page.evaluate(readState, args);
+  if (!state.message && !state.blocked && ![401, 403, 429].includes(state.status)) {
+    const input = 'input[placeholder="Insert instagram link here"]';
+    await page.waitForSelector(input, { state: "visible", timeout: 10000 });
+    await page.fill(input, INPUT.url);
+    await page.click("loc=role:button[name='Download']");
+    let timedOut = false;
+    try {
+      await page.waitForFunction(readState, { ...args, wait: true }, { timeout: 20000 });
+    } catch (error) {
+      if (!isTimeout(error)) throw error;
+      timedOut = true;
+    }
+    state = await page.evaluate(readState, args);
+    if (timedOut) state.timed_out = true;
+  }
+} catch (error) {
+  if (!isTimeout(error)) throw error;
+  state = { links: [], timed_out: true };
+} finally {
+  await task.finish({ keep: [] });
+}
+console.log("RSRC_INSTAGRAM " + JSON.stringify(state));

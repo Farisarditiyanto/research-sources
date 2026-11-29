@@ -1,0 +1,27 @@
+{
+  "photo": {
+    "status": 200,
+    "links": [
+      "https://media.fastdl.app/get?uri=https%3A%2F%2Fsample.cdninstagram.com%2F1.jpg&__sig=redacted&__expires=redacted&filename=redacted"
+    ],
+    "blocked": false,
+    "message": ""
+  },
+  "mixed": {
+    "status": 200,
+    "links": [
+      "https://media.fastdl.app/get?uri=https%3A%2F%2Fsample.fbcdn.net%2Fvideo.mp4",
+      "https://media.fastdl.app/get?uri=https%3A%2F%2Fsample.cdninstagram.com%2Fsecond.jpg"
+    ],
+    "blocked": false,
+    "message": ""
+  },
+  "private": {"status": 200, "links": [], "message": "This page is private"},
+  "missing": {"status": 200, "links": [], "message": "The file was not found"},
+  "empty": {"status": 200, "links": [], "message": ""},
+  "timeout": {"status": 200, "links": [], "timed_out": true},
+  "rate": {"status": 429, "links": []},
+  "challenge": {"status": 200, "links": [], "blocked": true},
+  "ambiguous_link": {"status": 200, "links": ["https://media.fastdl.app/get?uri=&uri=https%3A%2F%2Fsample.cdninstagram.com%2Fimage.jpg"]},
+  "bad_link": {"status": 200, "links": ["https://media.fastdl.app/get?uri=https%3A%2F%2Fexample.test%2Fimage.jpg"]}
+}

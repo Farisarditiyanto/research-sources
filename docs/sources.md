@@ -12,6 +12,7 @@ This page has the full command syntax, what each source needs, and what each sou
 | YouTube | `rsrc youtube search QUERY`, `rsrc youtube read URL_OR_ID` (details and transcript) |
 | App Store | `rsrc appstore search NAME [--country CC]`, `rsrc appstore read ID_OR_URL_OR_NAME [--country CC] [--sort helpful] [--limit N] [--max-requests N]` |
 | LinkedIn | `rsrc linkedin read URL` (public post and comments) |
+| Instagram | `rsrc instagram read URL [--download DIR]` (public post or reel with media) |
 | All | `rsrc check [CHANNEL…] [--live-x] [--live-reddit]` |
 
 ## What each source needs
@@ -23,6 +24,7 @@ This page has the full command syntax, what each source needs, and what each sou
 | `youtube` | `yt-dlp`, installed with its `yt-dlp-ejs` scripts (Homebrew's `yt-dlp` has them). `youtube read` and `check youtube` also need `deno` 2.3.0 or newer |
 | `appstore` | Nothing. Apple's public storefront review feed can lag by a day or two |
 | `linkedin` | Nothing |
+| `instagram` | [Ego Lite](https://lite.ego.app/) running with `ego-browser` on PATH. `--download` also needs `curl` |
 | `reddit` | [Ego Lite](https://lite.ego.app/) running, with its `ego-browser` command on your `PATH`, for search, share links and live thread reads. Without it, `reddit read` uses the Arctic Shift archive and needs nothing |
 
 On a Mac with Homebrew: `brew install yt-dlp deno`.
@@ -68,6 +70,12 @@ A video read selects original-language captions. It may fall back to a second yt
 ## App Store
 
 Read an iOS or Mac app by ID or URL to get the listing followed by written reviews, newest first by default (30). A URL selects its storefront unless you override it. An ambiguous name returns candidate apps and `usage`; rerun with an ID. Ratings are in `engagement.rating`. A review's version is null when Apple leaves it blank or supplies no version. Neither feed promises stability or complete coverage. Use the reviews as dated examples; their frequency and timing cannot establish prevalence or support real-time monitoring.
+
+## Instagram
+
+`rsrc instagram read URL [--download DIR]` reads a public photo post, carousel, or reel. It fetches the caption and author from Instagram, then submits the canonical post URL to FastDL in Ego Lite. No Instagram login is needed.
+
+The item has a thumbnail and expiring links in `raw.media`. Use `--download DIR` to save the files and get a local `path` for each. See the limits and error behavior in the [Instagram reference](../skills/research-sources/references/instagram.md). Run `rsrc check instagram` to test the two services with a public post.
 
 ## LinkedIn
 

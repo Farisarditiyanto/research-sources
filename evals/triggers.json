@@ -13,6 +13,7 @@
   {"query": "find a few recent youtube talks on durable execution, i want to pick one to watch", "should_trigger": true},
   {"query": "what do the 1 star app store reviews of Flighty complain about", "should_trigger": true},
   {"query": "what did people comment on this https://www.linkedin.com/posts/satyanadella_copilot-activity-7391234567890123456-AbCd", "should_trigger": true},
+  {"query": "explain what happens in https://www.instagram.com/reel/AbCdEfGhIjK/", "should_trigger": true},
   {"query": "is rsrc working? reddit searches kept failing earlier", "should_trigger": true},
   {"query": "post this to my twitter: shipping dark mode today", "should_trigger": false},
   {"query": "write me 5 tweet ideas for launching my cli next tuesday, casual, no hashtags", "should_trigger": false},

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rsrc import cli, proc
-from rsrc.channels import appstore, check, hn, linkedin, reddit, x, youtube
+from rsrc.channels import appstore, check, hn, instagram, linkedin, reddit, x, youtube
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LOGIN_WALL = (FIXTURES / "login_wall.html").read_bytes()
@@ -19,6 +19,7 @@ HTTP_COMMANDS = {
 NOT_HTTP = {
     x: "FxTwitter's 403 and 404 carry post states, and the signed routes report 401 and 403 as auth_failed",
     reddit: "pages load in Ego; the one HTTP request reads a share-link redirect",
+    instagram: "reads an HTML post preview and loads media in Ego",
     youtube: "yt-dlp runs as a subprocess",
     check: "runs the probes of the other channels",
 }

@@ -65,11 +65,13 @@ def run(argv: list[str], timeout: float, *, env: dict | None = None, cwd: str | 
             stdout, stderr = child.communicate(timeout=timeout)
         else:
             stdout, stderr = _communicate(child, timeout, stdout_limit)
-    except (subprocess.TimeoutExpired, Overflow) as e:
+    except (subprocess.TimeoutExpired, Overflow, KeyboardInterrupt) as e:
         with contextlib.suppress(ProcessLookupError):  # the whole group already exited
             os.killpg(child.pid, signal.SIGKILL)
-        child.communicate()
-        if isinstance(e, Overflow):
+        child.stdout.close()
+        child.stderr.close()
+        child.wait()
+        if isinstance(e, (Overflow, KeyboardInterrupt)):
             raise
         raise Timeout(f"{name} timed out after {timeout:g} s") from e
     return Result(child.returncode, stdout or "", stderr or "")
