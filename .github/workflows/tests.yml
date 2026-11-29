@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,6 +29,10 @@ jobs:
           version: '0.13.7'
           enable-cache: false
       - run: uv sync --locked
+      - name: The built wheel installs and runs
+        run: |
+          uv build
+          uv tool run --from ./dist/research_sources-*.whl rsrc --version
       - name: Test with loopback networking only
         run: |
           sudo ip netns add rsrc-tests

@@ -23,6 +23,19 @@ The tests also run the browser page scripts under Node.js, so install Node first
 - **Fixtures hold public data only.** Before saving a recording, remove anything that identifies you: `yt-dlp`'s stream and caption addresses carry your IP address.
 - **No skipped tests and no suppressions** (`# noqa`, `# type: ignore`, `pytest.mark.skip`).
 
+## Releases
+
+A tag publishes to PyPI. On `main`, with the tests green:
+
+```sh
+uv version --bump minor   # or patch; this also updates uv.lock
+git commit -am "chore: release $(uv version --short)"
+git tag "v$(uv version --short)"
+git push origin main --tags
+```
+
+The [release workflow](.github/workflows/release.yml) runs the tests, checks that the tag is a plain version (no pre-releases), matches `pyproject.toml` and sits on `main`, then publishes the build and opens a GitHub release. PyPI trusts that workflow in the `pypi` environment, so no token is stored. Installed copies learn of the release within a day.
+
 ## Skill checks
 
 `evals/run.py` runs the skill against a real agent (Pi, headless) and costs model calls, so it is not part of the test suite. Run it after you change `SKILL.md`'s description or add a channel:
