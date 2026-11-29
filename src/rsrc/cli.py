@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Mapping
 
 from rsrc import envelope as env
-from rsrc import proc
+from rsrc import proc, update
 from rsrc.channels import appstore, check, hn, instagram, linkedin, reddit, x, youtube
 from rsrc.http import redirect_transport, urllib_transport
 
@@ -29,6 +29,7 @@ class Context:
     redirect: Callable = redirect_transport  # same signature; answers (status, Location) unfollowed
     runner: Callable = proc.run
     sleep: Callable = time.sleep
+    latest_release: Callable | None = None  # returns PyPI's newest version; None means no update check
 
 
 class UsageError(Exception):
@@ -42,6 +43,7 @@ class Parser(argparse.ArgumentParser):
 
 def build_parser() -> Parser:
     parser = Parser(prog="rsrc", description="Read-only research sources. Prints one JSON envelope.")
+    parser.add_argument("--version", action="version", version=f"rsrc {update.installed()}")
     channels = parser.add_subparsers(dest="channel", metavar="CHANNEL", required=True)
     for module in CHANNELS:
         module.register(channels)
@@ -70,7 +72,7 @@ def print_envelope(envelope: dict) -> None:
 
 
 def main(argv=None, ctx: Context | None = None) -> int:
-    ctx = ctx or Context()
+    ctx = ctx or Context(latest_release=update.pypi_latest)
     argv = sys.argv[1:] if argv is None else argv
     try:
         args = build_parser().parse_args(argv)
@@ -86,6 +88,8 @@ def main(argv=None, ctx: Context | None = None) -> int:
         except Exception as e:  # type only: str(e) could carry secrets
             result = env.envelope(args.channel, args.action, None, None,
                                   error=env.error("upstream_error", f"internal error: {type(e).__name__}"))
+    if note := update.note(ctx.environ, ctx.latest_release):
+        result["meta"]["notes"] = [*result["meta"]["notes"], note]
     print_envelope(result)
     return env.exit_code(result)
 

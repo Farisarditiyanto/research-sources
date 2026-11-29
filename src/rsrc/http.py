@@ -76,15 +76,15 @@ _follow_redirects = urllib.request.build_opener()
 _no_redirects = urllib.request.build_opener(_NoRedirect)
 
 
-def urllib_transport(method, url, headers, body):
-    status, _, data = _decoded(method, *_urllib_response(method, url, headers, body))
+def urllib_transport(method, url, headers, body, *, timeout=TIMEOUT_S):
+    status, _, data = _decoded(method, *_urllib_response(method, url, headers, body, timeout=timeout))
     return status, data
 
 
-def _urllib_response(method, url, headers, body):
+def _urllib_response(method, url, headers, body, *, timeout=TIMEOUT_S):
     headers = headers or {}
     opener = _no_redirects if any(k.lower() == "cookie" for k in headers) else _follow_redirects
-    return _open(opener, method, url, headers, body)
+    return _open(opener, method, url, headers, body, timeout=timeout)
 
 
 def _wire_headers(headers):
@@ -138,10 +138,10 @@ def _decoded(method, status, headers, data, *, sniff_gzip=False):
     return status, _decoded_headers(headers), data
 
 
-def _open(opener, method, url, headers, body):
+def _open(opener, method, url, headers, body, *, timeout=TIMEOUT_S):
     request = urllib.request.Request(url, data=body, headers=_wire_headers(headers), method=method)
     try:
-        response = opener.open(request, timeout=TIMEOUT_S)
+        response = opener.open(request, timeout=timeout)
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
