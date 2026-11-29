@@ -60,6 +60,12 @@ def print_envelope(envelope: dict) -> None:
         line = line.replace(char, f"\\u{ord(char):04x}")
     # A lone surrogate from upstream JSON cannot be encoded as UTF-8; its \udXXX escape is valid JSON.
     line = line.encode("utf-8", "backslashreplace").decode("utf-8")
+    # print() encodes with the locale's codec (cp1252 on Windows), which cannot hold most text.
+    if sys.stdout.encoding and sys.stdout.encoding.lower().replace("-", "") != "utf8" and hasattr(sys.stdout, "buffer"):
+        sys.stdout.flush()
+        sys.stdout.buffer.write(line.encode("utf-8") + b"\n")
+        sys.stdout.buffer.flush()
+        return
     print(line, flush=True)
 
 

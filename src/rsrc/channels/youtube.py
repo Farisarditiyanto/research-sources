@@ -31,7 +31,11 @@ WATCH = "https://www.youtube.com/watch?v="
 FIXED = ("--ignore-config", "--no-cookies-from-browser", "--retries", "0", "--extractor-retries", "0")
 # No proxy variable is passed on. With none named yt-dlp asks the operating system, so on macOS a
 # proxy set in System Settings would still be used.
-PASSED_ENV = ("PATH", "HOME", "LANG", "TMPDIR")
+PASSED_ENV = ("PATH", "HOME", "LANG", "TMPDIR",
+              # Windows: without SYSTEMROOT Python's socket layer cannot load (WinError 10106), and
+              # the others are where yt-dlp and deno find the profile, caches and temp directory.
+              "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+              "TEMP", "TMP")
 SEARCH_TIMEOUT = 60
 META_TIMEOUT = 30
 CAPTION_TIMEOUT = 30
@@ -111,6 +115,9 @@ class _YtDlp:
     def __init__(self, ctx, ceiling: float | None = None):
         self.runner = ctx.runner or proc.run
         self.environ = {key: ctx.environ[key] for key in PASSED_ENV if key in ctx.environ}
+        if os.name == "nt":
+            # yt-dlp is Python too: without UTF-8 mode it prints titles and captions in cp1252.
+            self.environ["PYTHONUTF8"] = "1"
         self.runs = 0
         self.started = time.monotonic()
         self.ceiling = ceiling

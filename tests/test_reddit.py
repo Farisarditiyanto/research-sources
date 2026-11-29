@@ -15,13 +15,13 @@ from rsrc.channels import reddit
 from rsrc.envelope import ITEM_KEYS
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SEARCH = json.loads((FIXTURES / "reddit_search.json").read_text())
-THREAD = json.loads((FIXTURES / "reddit_thread.json").read_text())
-READ_STATES = json.loads((FIXTURES / "reddit_read_states.json").read_text())
-COMMENT_READ = json.loads((FIXTURES / "reddit_comment_read.json").read_text())
+SEARCH = json.loads((FIXTURES / "reddit_search.json").read_text(encoding="utf-8"))
+THREAD = json.loads((FIXTURES / "reddit_thread.json").read_text(encoding="utf-8"))
+READ_STATES = json.loads((FIXTURES / "reddit_read_states.json").read_text(encoding="utf-8"))
+COMMENT_READ = json.loads((FIXTURES / "reddit_comment_read.json").read_text(encoding="utf-8"))
 # A live Ego page for a gallery post with a list, a table and a comment image (Nov 26 2026),
 # as the page script printed it: each body's HTML and the gallery's images.
-THREAD_HTML = json.loads((FIXTURES / "reddit_thread_html.json").read_text())
+THREAD_HTML = json.loads((FIXTURES / "reddit_thread_html.json").read_text(encoding="utf-8"))
 BLOCK_TEXT = ("You've been blocked by network security. If you think you've been blocked by mistake, "
               "file a ticket below and we'll look into it. File a ticket")
 
@@ -486,7 +486,7 @@ def test_recorded_thread_walls(rsrc, state, code_, message):
 
 
 def test_recorded_network_block_keeps_its_diagnosis(rsrc):
-    html = (FIXTURES / "block_reddit.html").read_text()
+    html = (FIXTURES / "block_reddit.html").read_text(encoding="utf-8")
     code, out = rsrc(["read", "ib3lzb"], FakeEgo(printed(page(page_text=html))))
     assert code == 1 and not out["ok"] and out["error"]["code"] == "blocked"
 
@@ -541,7 +541,7 @@ def test_a_killed_batch_finishes_its_own_space(rsrc):
     code, out = rsrc(["search", "q", "--with-comments", "1"], fake)
     assert out["error"]["code"] == "timeout"
     assert fake.input(2) == {"space": fake.input(1)["space"]}
-    assert fake.calls[2][0][3].endswith(reddit.CLEANUP.read_text())
+    assert fake.calls[2][0][3].endswith(reddit.CLEANUP.read_text(encoding="utf-8"))
 
 
 def best_thread(post_id=THREAD["post"]["attrs"]["id"]):
@@ -629,7 +629,7 @@ def test_read_best_uses_reddits_confidence_sort(rsrc):
 
 
 def test_recorded_best_order_keeps_scores_authors_and_links():
-    thread = json.loads((FIXTURES / "reddit_best_comments.json").read_text())
+    thread = json.loads((FIXTURES / "reddit_best_comments.json").read_text(encoding="utf-8"))
     post_id = thread["post"]["attrs"]["id"]
     items, error = reddit.best_comments(thread, post_id)
     assert error is None and len(items) == 3
@@ -661,7 +661,7 @@ def test_crossed_batch_results_never_attach_a_comment_to_another_thread(rsrc):
     ("deadline", "completeness unconfirmed at the 15 s deadline"),
 ])
 def test_short_groups_keep_their_comments_and_name_the_reason(rsrc, shortfall, reason):
-    thread = json.loads((FIXTURES / "reddit_best_comments.json").read_text())
+    thread = json.loads((FIXTURES / "reddit_best_comments.json").read_text(encoding="utf-8"))
     record = dict(SEARCH["posts"][0])
     record["context"] = {"post": {"id": thread["post"]["attrs"]["id"]}}
     record["href"] = "/comments/1y0zet7/"
@@ -675,7 +675,7 @@ def test_short_groups_keep_their_comments_and_name_the_reason(rsrc, shortfall, r
 
 @pytest.mark.parametrize("remaining", [0, 2, 3])
 def test_pin_omission_and_shortfall_notes_belong_to_the_thread(rsrc, remaining):
-    thread = json.loads((FIXTURES / "reddit_pinned_comments.json").read_text())
+    thread = json.loads((FIXTURES / "reddit_pinned_comments.json").read_text(encoding="utf-8"))
     post_id = thread["post"]["attrs"]["id"]
     post = {**SEARCH["posts"][0], "context": {"post": {"id": post_id}}, "href": "/comments/1xzcsdg/"}
     thread.update(comments=thread["comments"][1:1 + remaining], skipped_pinned=1)

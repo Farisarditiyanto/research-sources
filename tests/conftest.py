@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import os
 import socket
 from types import SimpleNamespace
 
@@ -49,7 +50,16 @@ def no_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def home_is_a_temp_dir(monkeypatch, tmp_path_factory):
     """No test reads the real home directory: the X cookie file's default path is under it."""
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    home = str(tmp_path_factory.mktemp("home"))
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("USERPROFILE", home)  # Path.home() on Windows
+
+
+@pytest.fixture(autouse=True)
+def extensionless_programs(monkeypatch):
+    """Windows: let shutil.which find the tests' extensionless stand-in programs, as on POSIX."""
+    if os.name == "nt":
+        monkeypatch.setenv("PATHEXT", ".;" + os.environ.get("PATHEXT", ".EXE"))
 
 
 @pytest.fixture

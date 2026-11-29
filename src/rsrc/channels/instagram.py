@@ -123,7 +123,7 @@ def _metadata(ctx, url, identity):
 
 
 def _ego(runner, script, inputs, timeout):
-    code = f"const INPUT = {json.dumps(inputs)};\n" + script.read_text()
+    code = f"const INPUT = {json.dumps(inputs)};\n" + script.read_text(encoding="utf-8")
     return runner(["ego-browser", "nodejs", "-e", code], timeout)
 
 

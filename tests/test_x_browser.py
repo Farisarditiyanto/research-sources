@@ -18,7 +18,7 @@ def session_result(monkeypatch, payload):
 
 
 def test_recorded_browser_page(monkeypatch):
-    doc = json.loads((FIXTURES / "x_graphql_latest.json").read_text())
+    doc = json.loads((FIXTURES / "x_graphql_latest.json").read_text(encoding="utf-8"))
     timeline = doc["data"]["search_by_raw_query"]["search_timeline"]["timeline"]
     tweets = [entry["content"]["itemContent"]["tweet_results"]["result"]
               for instruction in timeline["instructions"] for entry in instruction.get("entries", [])

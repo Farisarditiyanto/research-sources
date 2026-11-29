@@ -8,7 +8,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def page():
-    return json.loads((FIXTURES / "x_fx_timeline.json").read_text())
+    return json.loads((FIXTURES / "x_fx_timeline.json").read_text(encoding="utf-8"))
 
 
 def only_page():

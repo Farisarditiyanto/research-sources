@@ -111,7 +111,7 @@ def environ(tmp_path):
     programs = tmp_path / "bin"
     programs.mkdir()
     for name in ("yt-dlp", "deno", "vidscribe"):
-        (programs / name).write_text("")
+        (programs / name).write_text("", encoding="utf-8")
         (programs / name).chmod(0o755)
     return {"PATH": str(programs), "HOME": "/home/tester", "LANG": "en_US.UTF-8", "TMPDIR": str(tmp_path),
             "YOUTUBE_API_KEY": "sentinel-key"}
@@ -1503,7 +1503,7 @@ def test_the_temporary_directory_is_gone_after_a_failure_too(rsrc, environ, fake
 
 @pytest.mark.parametrize("second", ["found", "missing", "wrong_video", "embedding_off", "rate_limit", "forbidden"])
 def test_search_recovers_only_confirmed_channel_names(rsrc, second):
-    first, last = json.loads((FIXTURES / "youtube_search_lockup.json").read_text())
+    first, last = json.loads((FIXTURES / "youtube_search_lockup.json").read_text(encoding="utf-8"))
     responses = [(200, first["oembed"]), {
         "found": (200, last["oembed"]), "missing": (404, {}), "wrong_video": (200, first["oembed"]),
         "embedding_off": (401, b"Unauthorized"), "rate_limit": (429, {}), "forbidden": (403, {}),
@@ -1526,7 +1526,7 @@ def test_search_recovers_only_confirmed_channel_names(rsrc, second):
 
 
 def test_search_stops_when_every_channel_lookup_is_unauthorized(rsrc):
-    first, last = json.loads((FIXTURES / "youtube_search_lockup.json").read_text())
+    first, last = json.loads((FIXTURES / "youtube_search_lockup.json").read_text(encoding="utf-8"))
     code, out = rsrc(["search", "Claude Code"], FakeRunner(ok(lines(first["search"], last["search"]))),
                      transport=lambda *request: (401, b"Unauthorized"))
     assert code == 1 and out["error"]["code"] == "auth_failed"

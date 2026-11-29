@@ -12,7 +12,7 @@ FIXTURE = Path(__file__).parent / "fixtures/chrome_cookie.json"
 
 
 def test_recorded_cookie_exchange(monkeypatch):
-    messages = iter(json.loads(FIXTURE.read_text()))
+    messages = iter(json.loads(FIXTURE.read_text(encoding="utf-8")))
     sent = []
     wire = Mock()
     wire.receive.side_effect = lambda _: json.dumps(next(messages))
@@ -128,7 +128,7 @@ def test_refused_endpoint(monkeypatch):
 
 
 def test_ctrl_c_after_navigation(monkeypatch):
-    messages = iter(json.loads(FIXTURE.read_text()))
+    messages = iter(json.loads(FIXTURE.read_text(encoding="utf-8")))
     commands = []
     wire = Mock()
     wire.receive.side_effect = lambda _: json.dumps(next(messages))

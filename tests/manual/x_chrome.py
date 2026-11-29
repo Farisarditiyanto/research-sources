@@ -50,7 +50,7 @@ def main():
                     queries.append(json.loads(query)["rawQuery"])
                     body = (FIXTURES / "x_graphql_latest.json").read_bytes()
                 else:
-                    value = (json.loads((FIXTURES / "x_user_tweets.json").read_text())
+                    value = (json.loads((FIXTURES / "x_user_tweets.json").read_text(encoding="utf-8"))
                              if path.endswith("/UserTweets") else {"rest_id": "123", "core": {"screen_name": "sama"}})
                     body = json.dumps({"data": {"user": {"result": value}}}).encode()
                 if faults["mode"] == "blocked":
@@ -150,7 +150,7 @@ def main():
             f"connection.ORIGIN = {origin!r}\n"
             "page = browser.page_program\n"
             "browser.page_program = lambda p: page(p).replace('https://x.com', connection.ORIGIN)\n"
-        )
+        , encoding="utf-8")
         child_env = {**os.environ, **environ, "RSRC_X_SEARCH": "", "PYTHONPATH": root}
         binary = Path(sys.executable).with_name("rsrc")
         for argv in [["x", "connect", "--cdp", endpoint], ["check", "x"],

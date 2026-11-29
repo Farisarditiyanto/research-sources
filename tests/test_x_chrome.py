@@ -52,7 +52,7 @@ def test_connect_settings_and_check_without_launch(run_x, monkeypatch, capsys, m
     monkeypatch.setattr(connection, "active", lambda _: ADDRESS)
     code, doc, _ = run_x(["connect", *([] if managed else ["--cdp", ADDRESS])], None)
     assert code == 0 and doc["ok"]
-    assert json.loads(auth.chrome_settings_path({}).read_text()) == {
+    assert json.loads(auth.chrome_settings_path({}).read_text(encoding="utf-8")) == {
         "backend": "x-chrome", "managed_endpoint" if managed else "endpoint": ADDRESS}
     assert cli.main(["check", "x"], cli.Context(environ={})) == 0
     raw = json.loads(capsys.readouterr().out)["items"][0]["raw"]

@@ -7,7 +7,7 @@ from rsrc.channels.x.auth import CookieError, load_cookies
 
 def write_env(tmp_path, text, mode=0o600):
     path = tmp_path / "env"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     os.chmod(path, mode)
     return path
 
@@ -45,7 +45,7 @@ def home(tmp_path, monkeypatch):
 
 def cookie_file(path):
     path.parent.mkdir(parents=True)
-    path.write_text("AUTH_TOKEN=tok\nCT0=csrf\n")
+    path.write_text("AUTH_TOKEN=tok\nCT0=csrf\n", encoding="utf-8")
     os.chmod(path, 0o600)
     return path
 
