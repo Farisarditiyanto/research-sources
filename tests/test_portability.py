@@ -1,6 +1,7 @@
 """Behaviour that must hold on Windows as well as POSIX: pipes, text encoding and the browser lock."""
 import io
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -51,17 +52,54 @@ def test_run_decodes_text_output_as_utf8_whatever_the_locale():
 @pytest.mark.parametrize("child_waits", [True, False])
 @pytest.mark.parametrize("stdout_limit", [None, 1000])
 def test_a_timeout_also_ends_a_grandchild_holding_the_pipes(child_waits, stdout_limit, tmp_path):
-    marker = tmp_path / "grandchild-lived"
-    grandchild = f"import time; time.sleep(2); open({str(marker)!r}, 'w').close(); time.sleep(30)"
+    started, lived = tmp_path / "grandchild-started", tmp_path / "grandchild-lived"
+    grandchild = (f"import time; open({str(started)!r}, 'w').close(); time.sleep(2); "
+                  f"open({str(lived)!r}, 'w').close(); time.sleep(30)")
     code = f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {grandchild!r}])"
     if child_waits:
         code += "; import time; time.sleep(30)"
-    started = time.monotonic()
+    begun = time.monotonic()
     with pytest.raises(proc.Timeout):
         proc.run([sys.executable, "-c", code], 1, stdout_limit=stdout_limit)
-    assert time.monotonic() - started < 10
-    time.sleep(max(0.0, started + 3 - time.monotonic()))  # past the moment a live grandchild writes
-    assert not marker.exists()
+    assert time.monotonic() - begun < 10
+    # Wait until a live grandchild would have written, counted from when it actually started.
+    time.sleep(max(0.0, started.stat().st_mtime + 2.5 - time.time()))
+    assert not lived.exists()
+
+
+HARNESS = """
+import signal, sys, time
+from rsrc import proc
+signal.signal(getattr(signal, "SIGBREAK", signal.SIGINT), signal.default_int_handler)
+child = "import sys, time; open(sys.argv[1], 'w').close(); time.sleep(30)"
+limit = None if sys.argv[2] == "none" else int(sys.argv[2])
+try:
+    proc.run([sys.executable, "-c", child, sys.argv[1]], 30, stdout_limit=limit)
+except KeyboardInterrupt:
+    sys.exit(42)
+"""
+
+
+@pytest.mark.parametrize("stdout_limit", ["none", "1000"])
+def test_an_interrupt_ends_a_run_long_before_its_timeout(stdout_limit, tmp_path):
+    """Windows does not break a blocking wait for Ctrl+C, so proc.run must wait in slices there."""
+    ready = tmp_path / "child-running"
+    windows = sys.platform == "win32"
+    harness = subprocess.Popen([sys.executable, "-c", HARNESS, str(ready), stdout_limit],
+                               creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0)
+    try:
+        deadline = time.monotonic() + 20
+        while not ready.exists():
+            assert time.monotonic() < deadline and harness.poll() is None
+            time.sleep(0.05)
+        time.sleep(0.3)  # into proc.run's wait
+        sent = time.monotonic()
+        harness.send_signal(signal.CTRL_BREAK_EVENT if windows else signal.SIGINT)
+        assert harness.wait(10) == 42
+        assert time.monotonic() - sent < 3
+    finally:
+        harness.kill()
+        harness.wait()
 
 
 def test_envelope_is_utf8_even_when_stdout_is_a_legacy_codepage(monkeypatch):
