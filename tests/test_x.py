@@ -319,6 +319,7 @@ def test_cookie_values_never_reach_output_or_files(run, responses, tmp_path):
 
 def test_query_id_cache_is_written_only_to_cache_rsrc(run, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))  # a stray write under the home directory would show up below
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     code, _, _ = run([*GQL, "q"], FakeTransport(x=[(200, load("x_graphql_latest.json"))]))
     assert code == 0
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == [tmp_path / "cache" / "rsrc" / "x-query-ids.json"]

@@ -14,6 +14,7 @@ browser user agent and with a 403 for `Mozilla/5.0` alone (probed 2026-11-21).
 import json
 import os
 import re
+import secrets
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -443,7 +444,7 @@ def script(input_: dict) -> str:
 
 def _load(ctx, input_: dict) -> tuple[dict | None, tuple[str, str] | None, dict]:
     """(page JSON, None, attempt) or (None, (code, message), attempt)."""
-    input_ = {**input_, "space": f"rsrc reddit {os.getpid()}-{time.time_ns()}"}
+    input_ = {**input_, "space": f"rsrc reddit {os.getpid()}-{secrets.token_hex(8)}"}
     guarded = input_.get("comment_search") or input_["action"] == "batch"
     if guarded:
         input_["owner_pid"] = os.getpid()

@@ -73,7 +73,7 @@ def test_managed_launch_and_reuse(monkeypatch):
     assert connection.managed_browser({}) == (ADDRESS, False)
     args, = launch.call_args.args
     assert launch.call_count == 1 and args[-1] == "https://x.com"
-    assert f"--user-data-dir={Path.home()}/.local/share/rsrc/chrome-profile" in args
+    assert f"--user-data-dir={Path.home() / '.local/share/rsrc/chrome-profile'}" in args
     assert "--remote-debugging-port=0" in args and "--remote-debugging-address=127.0.0.1" in args
 
 

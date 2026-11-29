@@ -115,9 +115,9 @@ class _YtDlp:
     def __init__(self, ctx, ceiling: float | None = None):
         self.runner = ctx.runner or proc.run
         self.environ = {key: ctx.environ[key] for key in PASSED_ENV if key in ctx.environ}
-        if os.name == "nt":
-            # yt-dlp is Python too: without UTF-8 mode it prints titles and captions in cp1252.
-            self.environ["PYTHONUTF8"] = "1"
+        # yt-dlp is Python too: UTF-8 mode makes it print in the UTF-8 that proc.run decodes,
+        # whatever the locale (cp1252 on Windows).
+        self.environ["PYTHONUTF8"] = "1"
         self.runs = 0
         self.started = time.monotonic()
         self.ceiling = ceiling

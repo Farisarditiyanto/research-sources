@@ -14,6 +14,9 @@ from rsrc import chrome
 
 KEYS = ("AUTH_TOKEN", "CT0")
 DEFAULT_PATH = Path("~/.config/rsrc/x.env")
+# Windows reports 0o666 for every writable file and keeps access in ACLs, so the mode bits say
+# nothing about who can read the cookie file there.
+MODE_CHECKED = os.name != "nt"
 
 
 class CookieError(Exception):
@@ -103,8 +106,7 @@ def load_search_order(environ) -> tuple[str, ...]:
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
-    # Windows reports 0o666 for every writable file and keeps access in ACLs, not mode bits.
-    if os.name != "nt" and stat.S_IMODE(path.stat().st_mode) & 0o077:
+    if MODE_CHECKED and stat.S_IMODE(path.stat().st_mode) & 0o077:
         raise CookieError(f"{path} is accessible by other users; run: chmod 600 {path}")
     values = {}
     try:

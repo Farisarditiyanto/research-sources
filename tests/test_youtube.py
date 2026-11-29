@@ -35,6 +35,11 @@ UPLOADED = "C33hJGt-ySg"
 DUBBED = "vlfCjWuv4es"
 WATCH = "https://www.youtube.com/watch?v="
 FOUR = ("PATH", "HOME", "LANG", "TMPDIR")
+
+
+def child_env(environ):
+    """The environment every yt-dlp run gets: the four passed variables plus UTF-8 mode."""
+    return {**{key: environ[key] for key in FOUR}, "PYTHONUTF8": "1"}
 RECORD_KEYS = ["id", "title", "description", "channel", "channel_id", "channel_url", "uploader_id",
                "channel_follower_count", "timestamp", "upload_date", "duration", "view_count", "like_count",
                "comment_count", "language", "live_status", "availability", "age_limit", "categories", "tags",
@@ -71,7 +76,7 @@ def caption_run(vtt: str):
         template = argv[argv.index("-o") + 1]
         track = argv[argv.index("--sub-lang") + 1]
         video_id = argv[-1].removeprefix(WATCH)
-        Path(template.replace("%(id)s", video_id) + f".{track}.vtt").write_text(vtt, encoding="utf-8")
+        Path(template.replace("%(id)s", video_id) + f".{track}.vtt").write_text(vtt, encoding="utf-8", newline="")
         return ok(stderr=CAPTION_WARNING)
     return respond
 
@@ -141,7 +146,7 @@ def test_search_is_one_run_with_the_fixed_flags_and_a_four_variable_environment(
     [(argv, timeout, options)] = fake.calls
     assert argv == FIXED + SEARCH_FLAGS + ["ytsearch10:Claude Code"]
     assert timeout == 60
-    assert options == {"env": {key: environ[key] for key in ("PATH", "HOME", "LANG", "TMPDIR")}}
+    assert options == {"env": child_env(environ)}
 
 
 def test_search_limit_is_the_number_of_results_asked_for(rsrc):
@@ -460,7 +465,7 @@ def test_read_is_a_metadata_run_then_a_run_for_the_chosen_track(rsrc, environ):
 
     code, out = rsrc(["read", UPLOADED], fake)
 
-    four = {key: environ[key] for key in FOUR}
+    four = child_env(environ)
     [(meta_argv, meta_timeout, meta_options), (caption_argv, caption_timeout, caption_options)] = fake.calls
     assert meta_argv == FIXED + ["--no-playlist", "--dump-single-json", "--skip-download",
                                  "--extractor-args", "youtube:player_client=default,-tv_samsung", WATCH + UPLOADED]
@@ -810,7 +815,7 @@ def test_a_video_with_no_caption_track_gets_an_audio_run_then_vidscribe(rsrc, en
 
     code, out = rsrc(["read", UPLOADED], fake)
 
-    four = {key: environ[key] for key in FOUR}
+    four = child_env(environ)
     [_, (audio_argv, audio_timeout, audio_options), (asr_argv, asr_timeout, asr_options)] = fake.calls
     audio = audio_argv[-2]
     assert audio_argv == FIXED + ["--no-playlist", "-f", "bestaudio[language=en]", "--max-filesize", str(MAX_AUDIO),
@@ -1175,13 +1180,17 @@ def test_a_caption_file_of_exactly_4_mib_is_read(rsrc):
     assert out["items"][0]["raw"]["transcript"]["status"] == "ok" and len(spoken(out["items"][0]["text"])) == 558
 
 
-def test_a_caption_file_that_cannot_be_read_is_caption_fetch_empty(rsrc):
-    def unreadable(argv):  # needs a user whose permissions apply, as everywhere this suite runs
-        response = caption_run(UPLOADED_VTT)(argv)
-        Path(argv[argv.index("-o") + 1].replace("%(id)s", UPLOADED) + ".en.vtt").chmod(0)
-        return response
+def test_a_caption_file_that_cannot_be_read_is_caption_fetch_empty(rsrc, monkeypatch):
+    # The read is refused in Python, not by chmod(0): root reads any file and Windows ignores the bits.
+    read_text = Path.read_text
 
-    code, out = rsrc(["read", UPLOADED], FakeRunner(ok(META_UPLOADED), unreadable))
+    def refuse_captions(path, *args, **kwargs):
+        if path.suffix == ".vtt":
+            raise PermissionError(13, "Permission denied", str(path))
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuse_captions)
+    code, out = rsrc(["read", UPLOADED], FakeRunner(ok(META_UPLOADED), caption_run(UPLOADED_VTT)))
 
     assert code == 0 and refused(out, "caption_fetch_empty")
 
