@@ -119,7 +119,7 @@ def test_the_cap_never_hides_a_failure(capsys, tmp_path, command, cap, answer):
 
 
 def recorded(name):
-    return json.loads((FIXTURES / name).read_text())
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 def answer(data):

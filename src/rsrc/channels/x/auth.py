@@ -57,7 +57,7 @@ def chrome_settings_path(environ):
 
 def chrome_settings(environ):
     try:
-        doc = json.loads(chrome_settings_path(environ).read_text())
+        doc = json.loads(chrome_settings_path(environ).read_text(encoding="utf-8"))
         if doc["backend"] == "x-chrome":
             for key in ("managed_endpoint", "endpoint"):
                 if set(doc) == {"backend", key} and isinstance(doc[key], str):
@@ -103,11 +103,12 @@ def load_search_order(environ) -> tuple[str, ...]:
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
-    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+    # Windows reports 0o666 for every writable file and keeps access in ACLs, not mode bits.
+    if os.name != "nt" and stat.S_IMODE(path.stat().st_mode) & 0o077:
         raise CookieError(f"{path} is accessible by other users; run: chmod 600 {path}")
     values = {}
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         # The decode error quotes the offending byte, so it is not passed on.
         raise CookieError(f"{path} could not be read as UTF-8 text; recreate it with KEY=VALUE lines") from None

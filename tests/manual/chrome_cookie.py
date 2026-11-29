@@ -70,7 +70,7 @@ def record(endpoint, fixture):
                     {"sessionId", "targetId", "frameId", "loaderId", "browserContextId"} else normalize(v))
                     for k, v in obj.items()}
         return obj
-    Path(fixture).write_text(json.dumps(normalize(messages), indent=2) + "\n")
+    Path(fixture).write_text(json.dumps(normalize(messages), indent=2) + "\n", encoding="utf-8")
     print(f"{len(received)} CDP messages, server received cookie, zero occurrences in CDP")
 
 

@@ -162,7 +162,7 @@ def _query_id_cache(environ) -> dict:
     """Missing is fine: x-graphql search falls back to its baked query IDs."""
     path = search.query_id_cache(environ)
     try:
-        query_id = json.loads(path.read_text()).get("SearchTimeline")
+        query_id = json.loads(path.read_text(encoding="utf-8")).get("SearchTimeline")
     except FileNotFoundError:
         return {"path": str(path), "state": "absent (baked query IDs used)"}
     except (OSError, ValueError, AttributeError):

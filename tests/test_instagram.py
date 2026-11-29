@@ -15,7 +15,7 @@ IDENTITY = PHOTO_URL.split("/")[-2]
 
 @pytest.fixture
 def cli_read(capsys):
-    states = json.loads((FIX / "instagram_fastdl.json").read_text())
+    states = json.loads((FIX / "instagram_fastdl.json").read_text(encoding="utf-8"))
 
     def read(*, argv=None, answer=(200, PHOTO), state="photo", browser_error=None, download_error=None,
              cleanup_error=False):

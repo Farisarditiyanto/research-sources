@@ -117,7 +117,7 @@ class Searcher:
         if query_id != cached:
             try:
                 self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-                self.cache_path.write_text(json.dumps({"SearchTimeline": query_id}) + "\n")
+                self.cache_path.write_text(json.dumps({"SearchTimeline": query_id}) + "\n", encoding="utf-8")
             except OSError:
                 pass  # the cache only saves requests; a read-only home must not break search
 
@@ -225,7 +225,7 @@ def query_id_cache(environ) -> Path:
 
 def _read_cache(path: Path) -> str | None:
     try:
-        query_id = json.loads(path.read_text()).get("SearchTimeline")
+        query_id = json.loads(path.read_text(encoding="utf-8")).get("SearchTimeline")
     except (OSError, ValueError, AttributeError):
         return None
     return query_id if isinstance(query_id, str) and QUERY_ID_RE.match(query_id) else None

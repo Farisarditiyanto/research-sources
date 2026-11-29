@@ -26,17 +26,18 @@ class BrowserError(HttpError):
 
 
 def program(path):
-    return path.read_text().replace("/* PAGE */", page_program(path))
+    return path.read_text(encoding="utf-8").replace("/* PAGE */", page_program(path))
 
 
 def page_program(path):
-    source = path.with_name(path.stem + "_page.js").read_text()
-    return source.replace("/* PROJECT_TWEET */", SCRIPT.with_name("project_tweet.js").read_text())
+    source = path.with_name(path.stem + "_page.js").read_text(encoding="utf-8")
+    return source.replace("/* PROJECT_TWEET */", SCRIPT.with_name("project_tweet.js").read_text(encoding="utf-8"))
 
 
 def execute(script):
     try:
-        proc = subprocess.run(["ego-browser", "nodejs"], input=script, text=True, capture_output=True, timeout=25)
+        proc = subprocess.run(["ego-browser", "nodejs"], input=script, text=True, encoding="utf-8",
+                              errors="replace", capture_output=True, timeout=25)
     except FileNotFoundError:
         raise CookieError("ego-browser is missing. Install Ego Lite with: open https://lite.ego.app") from None
     except subprocess.TimeoutExpired:
@@ -45,6 +46,19 @@ def execute(script):
         raise BrowserError("blocked", "Ego Lite is unavailable or browser control stopped. "
                            "To open it on macOS run: open -a 'ego lite'")
     return (proc.stdout + "\n" + proc.stderr).splitlines()
+
+
+def _lock(file):
+    """An exclusive, non-blocking lock held until `file` closes. BlockingIOError (fcntl) or
+    PermissionError (msvcrt) if another holder has it."""
+    try:
+        import fcntl
+    except ImportError:  # Windows
+        import msvcrt
+        file.seek(0)
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class Searcher(search.Searcher):
@@ -60,16 +74,12 @@ class Searcher(search.Searcher):
         self.lock = None
 
     def __enter__(self):
-        try:
-            import fcntl
-        except ImportError:
-            raise CookieError("the Ego Lite X backend currently supports macOS") from None
         lock_path = Path.home() / ".cache/rsrc/x-browser.lock"
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = lock_path.open("a")
         try:
-            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            _lock(self.lock)
+        except (BlockingIOError, PermissionError):  # fcntl, msvcrt
             self.lock.close()
             raise CookieError("another X browser command is still running; wait for it to finish") from None
         return self
@@ -180,7 +190,7 @@ def timeline(session, handle, limit):
         raise CapReached("Browser timeline needs navigation, lookup and a timeline page")
     with session:
         config = dict(handle=handle, limit=limit, maxRequests=client.max_requests, space=session.space, application=search.BEARER,
-                      ops=json.loads(SCRIPT.with_name("timeline_ops.json").read_text()))
+                      ops=json.loads(SCRIPT.with_name("timeline_ops.json").read_text(encoding="utf-8")))
         client.requests_made = client.max_requests
         try:
             data = session.evaluate(SCRIPT.with_name("timeline.js"), config)

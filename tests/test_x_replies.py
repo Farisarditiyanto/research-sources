@@ -9,7 +9,7 @@ ROOT = "2117770299454177696"
 
 
 def conversation():
-    return json.loads((FIXTURES / "x_fx_conversation.json").read_text())
+    return json.loads((FIXTURES / "x_fx_conversation.json").read_text(encoding="utf-8"))
 
 
 def extra_page(*ids, cursor=None):

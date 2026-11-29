@@ -15,7 +15,7 @@ HANDLE = "sama"
 
 
 def recorded_page():
-    return json.loads((FIXTURES / "x_user_tweets.json").read_text())
+    return json.loads((FIXTURES / "x_user_tweets.json").read_text(encoding="utf-8"))
 
 
 def expected_tweets():

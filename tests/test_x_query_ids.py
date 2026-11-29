@@ -45,7 +45,7 @@ def searcher(fake, tmp_path, max_requests=None):
 
 
 def test_cached_id_is_tried_first(tmp_path):
-    (tmp_path / "query-ids.json").write_text(json.dumps({"SearchTimeline": "CACHED"}))
+    (tmp_path / "query-ids.json").write_text(json.dumps({"SearchTimeline": "CACHED"}), encoding="utf-8")
     fake = FakeX(working_ids={"CACHED"})
     searcher(fake, tmp_path).page("q")
     assert fake.search_ids() == ["CACHED"]
@@ -56,7 +56,7 @@ def test_falls_through_baked_ids_and_caches_the_one_that_works(tmp_path):
     records, _ = searcher(fake, tmp_path).page("q")
     assert [r["id"] for r in records] == ["1"]
     assert fake.search_ids() == list(QUERY_IDS[:3])
-    assert json.loads((tmp_path / "query-ids.json").read_text()) == {"SearchTimeline": QUERY_IDS[2]}
+    assert json.loads((tmp_path / "query-ids.json").read_text(encoding="utf-8")) == {"SearchTimeline": QUERY_IDS[2]}
 
 
 def test_working_id_is_reused_for_later_pages(tmp_path):
@@ -83,14 +83,14 @@ def test_hand_written_cache_id_recovers_after_rotation(tmp_path):
     fake = FakeX(working_ids={"NEW_ID-1"})
     with pytest.raises(SearchError):
         searcher(fake, tmp_path).page("q")
-    (tmp_path / QUERY_ID_CACHE).write_text('{"SearchTimeline": "NEW_ID-1"}\n')
+    (tmp_path / QUERY_ID_CACHE).write_text('{"SearchTimeline": "NEW_ID-1"}\n', encoding="utf-8")
     records, _ = searcher(fake, tmp_path).page("q")
     assert [r["id"] for r in records] == ["1"]
     assert fake.search_ids()[-1] == "NEW_ID-1"
 
 
 def test_corrupt_cache_is_ignored(tmp_path):
-    (tmp_path / "query-ids.json").write_text("{not json")
+    (tmp_path / "query-ids.json").write_text("{not json", encoding="utf-8")
     fake = FakeX(working_ids={QUERY_IDS[0]})
     searcher(fake, tmp_path).page("q")
     assert fake.search_ids() == [QUERY_IDS[0]]

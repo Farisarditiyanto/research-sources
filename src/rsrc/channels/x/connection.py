@@ -17,7 +17,7 @@ STARTED = "Started Google Chrome with the dedicated rsrc profile."
 def save(environ, endpoint, managed):
     path = chrome_settings_path(environ)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as f:
         json.dump({"backend": "x-chrome", "managed_endpoint" if managed else "endpoint": endpoint}, f)
     os.replace(f.name, path)
 
@@ -36,7 +36,7 @@ def executable():
 
 def active(profile):
     try:
-        port, path = (profile / "DevToolsActivePort").read_text().splitlines()
+        port, path = (profile / "DevToolsActivePort").read_text(encoding="utf-8").splitlines()
         endpoint = f"http://127.0.0.1:{int(port)}"
         if chrome.discover(endpoint).path == path:
             return endpoint

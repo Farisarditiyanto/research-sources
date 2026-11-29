@@ -18,7 +18,7 @@ FX_STATUS = json.dumps({"code": 200, "message": "OK", "status": {
 FX_SEARCH = (Path(__file__).parent / "fixtures" / "x_fx_search_latest.json").read_bytes()
 HN_PROBE_URL = "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=1"
 HN_FRONT_PAGE = json.dumps({"hits": json.loads(
-    (Path(__file__).parent / "fixtures" / "hn_search.json").read_text())["hits"][:1]}).encode()
+    (Path(__file__).parent / "fixtures" / "hn_search.json").read_text(encoding="utf-8"))["hits"][:1]}).encode()
 APPLE_APP = (Path(__file__).parent / "fixtures/appstore/wiki.json").read_bytes()
 YOUTUBE_PROBE = ["yt-dlp", "--ignore-config", "--no-cookies-from-browser", "--retries", "0", "--extractor-retries", "0",
                  "--no-playlist", "--dump-single-json", "--skip-download",
@@ -61,7 +61,7 @@ class FakeTransport:
 
 def cookie_file(tmp_path: Path, mode=0o600, text=f"AUTH_TOKEN={TOKEN}\nCT0={CT0}\n") -> Path:
     path = tmp_path / "x.env"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(mode)
     return path
 
@@ -79,7 +79,7 @@ def programs(tmp_path: Path, *names: str) -> str:
     directory = tmp_path / "bin"
     directory.mkdir(exist_ok=True)
     for name in names:
-        (directory / name).write_text("")
+        (directory / name).write_text("", encoding="utf-8")
         (directory / name).chmod(0o755)
     return str(directory)
 
@@ -302,7 +302,7 @@ def test_cookie_file_readable_by_others_is_config(rsrc, tmp_path):
 def test_query_id_cache_state_is_reported(rsrc, environ, tmp_path):
     cache = tmp_path / "cache" / "rsrc" / "x-query-ids.json"
     cache.parent.mkdir(parents=True)
-    cache.write_text('{"SearchTimeline": "abc123"}\n')
+    cache.write_text('{"SearchTimeline": "abc123"}\n', encoding="utf-8")
     code, out = rsrc(["x"], environ=environ)
     assert code == 0 and out["items"][0]["raw"]["query_id_cache"]["state"] == "readable"
 
@@ -337,7 +337,7 @@ def reddit_page(**fields) -> proc.Result:
 
 
 REDDIT_OK = proc.Result(0, "", "RSRC_REDDIT_OK 3\n")
-REDDIT_POSTS = json.loads((Path(__file__).parent / "fixtures" / "reddit_search.json").read_text())["posts"]
+REDDIT_POSTS = json.loads((Path(__file__).parent / "fixtures" / "reddit_search.json").read_text(encoding="utf-8"))["posts"]
 
 
 def test_live_reddit_loads_one_search_page_after_the_local_probe(rsrc, environ):

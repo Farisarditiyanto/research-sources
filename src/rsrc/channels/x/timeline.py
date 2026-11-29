@@ -32,7 +32,7 @@ def profile_record(user):
 
 
 def timeline(client, cookies, handle, limit):
-    ops = json.loads(Path(__file__).with_name("timeline_ops.json").read_text())
+    ops = json.loads(Path(__file__).with_name("timeline_ops.json").read_text(encoding="utf-8"))
     headers = search.headers(cookies)
 
     def read(name, variables):

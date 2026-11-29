@@ -438,7 +438,7 @@ def share_post(ctx, url: str) -> tuple[tuple[str, str | None] | None, tuple[str,
 
 def script(input_: dict) -> str:
     """The page script with its input as a JSON literal (never string-interpolated)."""
-    return f"const INPUT = {json.dumps(input_)};\n" + SCRIPT.read_text()
+    return f"const INPUT = {json.dumps(input_)};\n" + SCRIPT.read_text(encoding="utf-8")
 
 
 def _load(ctx, input_: dict) -> tuple[dict | None, tuple[str, str] | None, dict]:
@@ -507,7 +507,7 @@ def _render(node) -> None:
 
 
 def _finish_abandoned(ctx, name):
-    cleanup = f"const INPUT = {json.dumps({'space': name})};\n" + CLEANUP.read_text()
+    cleanup = f"const INPUT = {json.dumps({'space': name})};\n" + CLEANUP.read_text(encoding="utf-8")
     (ctx.runner or proc.run)(["ego-browser", "nodejs", "-e", cleanup], 15)
 
 

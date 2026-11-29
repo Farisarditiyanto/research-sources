@@ -21,7 +21,7 @@ ENGAGEMENT = ("likes", "reposts", "replies", "quotes", "views")
 
 
 def load(name):
-    return json.loads((FIXTURES / name).read_text())
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 class FakeTransport:
@@ -326,7 +326,7 @@ def test_query_id_cache_is_written_only_to_cache_rsrc(run, tmp_path, monkeypatch
 
 def cached_query_id(path):
     path.parent.mkdir(parents=True)
-    path.write_text('{"SearchTimeline": "CACHEDID"}\n')
+    path.write_text('{"SearchTimeline": "CACHEDID"}\n', encoding="utf-8")
 
 
 def test_cached_query_id_is_read_from_cache_rsrc(run, tmp_path):
@@ -759,7 +759,7 @@ def test_blank_search_order_uses_configured_pair(run, environ):
 
 def test_fallback_setting_is_read_from_the_cookie_file(run, environ, tmp_path):
     path = tmp_path / "x.env"
-    path.write_text(f"AUTH_TOKEN={AUTH_TOKEN}\nCT0={CT0}\nRSRC_X_SEARCH=fxtwitter,x-graphql\n")
+    path.write_text(f"AUTH_TOKEN={AUTH_TOKEN}\nCT0={CT0}\nRSRC_X_SEARCH=fxtwitter,x-graphql\n", encoding="utf-8")
     path.chmod(0o600)
     fake = FakeTransport(fx=[(404, b"")] * 3, x=[(200, load("x_graphql_latest.json"))])
     code, env, _ = run(["search", "q"], fake, env={"RSRC_X_ENV": str(path), "XDG_CACHE_HOME": environ["XDG_CACHE_HOME"]})
@@ -875,7 +875,7 @@ def test_session_first_does_not_reach_fxtwitter_once_the_cap_is_used(run, enviro
 
 def test_blank_environment_value_falls_through_to_the_file(run, environ):
     path = Path(environ["RSRC_X_ENV"])
-    path.write_text("RSRC_X_SEARCH=x-graphql\n")
+    path.write_text("RSRC_X_SEARCH=x-graphql\n", encoding="utf-8")
     path.chmod(0o600)
     fake = FakeTransport(x=[(200, load("x_graphql_latest.json"))])
     code, env, _ = run(["search", "q", "--max-requests", "1"], fake, env=environ | {"RSRC_X_SEARCH": ""})
@@ -887,7 +887,7 @@ def test_old_setting_requires_migration_even_with_search_order(run, environ, in_
     settings = environ | SESSION_FIRST
     if in_file:
         path = Path(settings["RSRC_X_ENV"])
-        path.write_text("RSRC_X_FALLBACK=x-graphql\n")
+        path.write_text("RSRC_X_FALLBACK=x-graphql\n", encoding="utf-8")
         path.chmod(0o600)
     else:
         settings["RSRC_X_FALLBACK"] = "x-graphql"
@@ -900,7 +900,7 @@ def test_old_setting_requires_migration_even_with_search_order(run, environ, in_
 
 def test_environment_search_order_overrides_file(run, environ):
     path = Path(environ["RSRC_X_ENV"])
-    path.write_text("RSRC_X_SEARCH=fxtwitter\n")
+    path.write_text("RSRC_X_SEARCH=fxtwitter\n", encoding="utf-8")
     path.chmod(0o600)
     fake = FakeTransport(x=[(200, page(tweet("11")))])
     code, env, _ = run(["search", "q"], fake, env=environ | {"RSRC_X_SEARCH": "x-graphql"})
