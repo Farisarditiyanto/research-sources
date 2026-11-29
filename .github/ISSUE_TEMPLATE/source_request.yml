@@ -1,0 +1,33 @@
+name: Source or feature request
+description: Ask for a new source, a new command, or a change to what a command returns.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open the issue before you write the code, so you learn whether the change fits before you spend the time.
+
+        `rsrc` stays free to run. A request is out of scope when it needs an API key, a paid service or a proxy. [CONTRIBUTING.md](https://github.com/SamuelZ12/research-sources/blob/main/CONTRIBUTING.md#what-rsrc-does-not-take) lists the rest.
+
+  - type: textarea
+    id: need
+    attributes:
+      label: What you are trying to read
+      description: The research question, and a public example URL or query that `rsrc` cannot answer today. No private links or tokens.
+    validations:
+      required: true
+
+  - type: textarea
+    id: route
+    attributes:
+      label: How it could be read
+      description: The public endpoint, page or tool that returns this without an API key, and whether it needs a login. Leave empty if you do not know.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This needs no API key, paid service or proxy.
+          required: true

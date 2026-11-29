@@ -1,0 +1,80 @@
+name: Bug report
+description: A command failed, returned the wrong content, or reported success on a page it should have rejected.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue. Search the open issues first.
+
+        **Remove secrets before you paste.** `rsrc` output can carry your handle, and logs can carry cookies, tokens and account IDs. Report a security problem privately, as [SECURITY.md](https://github.com/SamuelZ12/research-sources/blob/main/SECURITY.md) describes.
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options:
+        - X
+        - Reddit
+        - Hacker News
+        - LinkedIn
+        - Instagram
+        - YouTube
+        - App Store
+        - check
+        - Install, plugin or skill
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command, with its flags. Keep the URL or ID if it is public.
+      render: sh
+      placeholder: rsrc x replies 20 --rank recency
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The JSON envelope `rsrc` printed, the traceback, or the installer's error. Trim long `items`, but keep `meta` and `error`.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `rsrc check`
+      description: Name the source to keep it short, for example `rsrc check youtube`. Leave empty only if `rsrc` did not install.
+      render: json
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and version, Python version, and for a browser backend, the browser.
+      placeholder: Windows 11, Python 3.11, Ego Lite
+    validations:
+      required: true
+
+  - type: input
+    id: install
+    attributes:
+      label: Install
+      description: How you installed `rsrc` (uv tool, Claude Code plugin, Codex plugin, a checkout) and the date or commit.
+      placeholder: uv tool install, 2026-11-28
+    validations:
+      required: true

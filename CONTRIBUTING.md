@@ -1,5 +1,16 @@
 # Contributing
 
+Bug fixes are welcome, and a small one needs no issue first. For a new source, command or backend, [open a request](https://github.com/SamuelZ12/research-sources/issues/new?template=source_request.yml) before you write it, so you learn whether it fits before you spend the time.
+
+## What `rsrc` does not take
+
+- **API keys, paid services and proxies.** `rsrc` stays free to run, so a backend that needs a vendor account is closed however well it is built.
+- **Anything that writes.** No posting, liking, following or messaging. `rsrc` only reads.
+- **Ways around a block.** On a rate limit, a login wall or a verification page `rsrc` stops with an error. No retries on another route, no CAPTCHA solving, no rotating accounts.
+- **Runtime dependencies.** See below.
+
+## Setup
+
 ```sh
 git clone https://github.com/SamuelZ12/research-sources
 cd research-sources
