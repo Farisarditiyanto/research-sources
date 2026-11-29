@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import secrets
 import time
 from html.parser import HTMLParser
 from pathlib import Path
@@ -138,7 +139,7 @@ def _cleanup(runner, inputs):
 
 def _fastdl(ctx, url):
     runner = ctx.runner or proc.run
-    inputs = {"url": url, "space": f"rsrc instagram {os.getpid()}-{time.time_ns()}",
+    inputs = {"url": url, "space": f"rsrc instagram {os.getpid()}-{secrets.token_hex(8)}",
               "block_markers": checks.BLOCK_MARKERS}
     try:
         result = _ego(runner, SCRIPT, inputs, BROWSER_TIMEOUT)
