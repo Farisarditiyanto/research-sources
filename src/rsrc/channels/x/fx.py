@@ -249,8 +249,14 @@ def replies(client, post_id, rank="likes", limit=100):
 
     Stops on a missing or repeated cursor or a page with no new replies. A 404 that outlasts the
     retries raises NotFound: no such post.
+
+    Returns the post's reply count when a page with no new replies ended it while the count was
+    higher than the replies returned, else None. FxTwitter ends long conversations this way: for
+    a post with 983 replies, recency ranking gave pages of 8, 5 and 2, then empty pages, each
+    with a new cursor (2026-11-29). A finished conversation also ends on empty pages, so only the
+    count tells the two apart. It counts nested and hidden replies, so it is a rough guide.
     """
-    seen, cursor, returned = {post_id}, None, 0
+    seen, cursor, returned, shown = {post_id}, None, 0, None
     linked = {post_id}
     while True:
         params = {"ranking_mode": rank} | ({"cursor": cursor} if cursor else {})
@@ -259,6 +265,8 @@ def replies(client, post_id, rank="likes", limit=100):
             raise failure.error(f"fxtwitter conversation {post_id}", missing=True)
         if "status" in data and (not isinstance(data["status"], dict) or data["status"].get("id") != post_id):
             raise Mismatch(f"FxTwitter returned a different conversation from {post_id}")
+        if shown is None and isinstance(data.get("status"), dict):
+            shown = data["status"].get("replies")
         seen_before = len(seen)
         accepted = []
         for status in data["replies"]:
@@ -281,8 +289,10 @@ def replies(client, post_id, rank="likes", limit=100):
             if returned >= limit:
                 return
         next_cursor = (data.get("cursor") or {}).get("bottom")
-        if not next_cursor or next_cursor == cursor or not new_replies:
-            return
+        if not new_replies:
+            return shown if isinstance(shown, int) and shown > returned else None
+        if not next_cursor or next_cursor == cursor:
+            return None
         cursor = next_cursor
 
 

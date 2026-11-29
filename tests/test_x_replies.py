@@ -158,3 +158,22 @@ def test_rate_limit_stops_immediately_with_stop_message(run):
     code, lines, env = run([ROOT], fake)
     assert code == 1 and lines == [] and len(fake.urls) == 1
     assert env["error"]["code"] == "rate_limited" and "rate limited" in env["error"]["message"]
+
+
+def short_conversation(shown):
+    first = extra_page("101", "102", cursor="next")
+    first["status"] = {"id": ROOT, "replies": shown}
+    return [(200, first), (200, extra_page(cursor="after-empty"))]
+
+
+@pytest.mark.parametrize("rank, hint", [("recency", " --rank likes may return more."), ("likes", "")])
+def test_notes_replies_cut_short_when_the_post_shows_more(run, rank, hint):
+    code, lines, env = run([ROOT, "--rank", rank, "--limit", "60"], FakeFx(short_conversation(983)))
+    assert code == 0 and len(lines) == 2
+    assert env["meta"]["notes"] == [f"FxTwitter stopped returning replies after 2; the post shows about 983.{hint}"]
+
+
+@pytest.mark.parametrize("argv, shown", [([], 2), (["--limit", "2"], 983)])
+def test_no_note_when_all_replies_or_the_limit_came_back(run, argv, shown):
+    code, lines, env = run([ROOT, "--rank", "recency", *argv], FakeFx(short_conversation(shown)))
+    assert code == 0 and len(lines) == 2 and env["meta"]["notes"] == []

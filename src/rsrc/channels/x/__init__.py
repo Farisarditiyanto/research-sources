@@ -343,9 +343,15 @@ def run_replies(args, ctx) -> dict:
     client = Client(min_interval=1, transport=ctx.transport, sleep=ctx.sleep)
     items, meta = [], {}
     started = time.monotonic()
+    replies = fx.replies(client, post_id, args.rank, args.limit)
     try:
-        for record in fx.replies(client, post_id, args.rank, args.limit):
-            items.append(to_item(record))
+        while True:
+            items.append(to_item(next(replies)))
+    except StopIteration as done:
+        if shown := done.value:
+            hint = " --rank likes may return more." if args.rank == "recency" else ""
+            meta["notes"] = [f"FxTwitter stopped returning replies after {len(items)}; "
+                             f"the post shows about {shown}.{hint}"]
     except (HttpError, CapReached) as e:
         code = error_code(e)
         if code != "truncated":
