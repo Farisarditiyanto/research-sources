@@ -20,6 +20,8 @@ from dataclasses import dataclass
 _FILE_LIMIT = ("import os, resource, sys; n = int(sys.argv[1]); "
                "resource.setrlimit(resource.RLIMIT_FSIZE, (n, n)); os.execvp(sys.argv[2], sys.argv[2:])")
 WINDOWS = os.name == "nt"
+# Windows does not break a blocking wait for Ctrl+C, so waits there run in slices this long.
+_SLICE = 0.1
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,7 @@ def run(argv: list[str], timeout: float, *, env: dict | None = None, cwd: str | 
     job = _Job(child) if WINDOWS else None
     try:
         if stdout_limit is None:
-            stdout, stderr = child.communicate(timeout=timeout)
+            stdout, stderr = _communicate_text(child, timeout) if WINDOWS else child.communicate(timeout=timeout)
         else:
             stdout, stderr = _communicate(child, timeout, stdout_limit)
     except (subprocess.TimeoutExpired, Overflow, KeyboardInterrupt) as e:
@@ -182,9 +184,21 @@ def _communicate(child: subprocess.Popen, timeout: float, stdout_limit: int) -> 
     return _text(stdout), _text(stderr)
 
 
+def _communicate_text(child: subprocess.Popen, timeout: float) -> tuple[str, str]:
+    """`child.communicate(timeout)` in slices, so Ctrl+C on Windows lands within one slice."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return child.communicate(timeout=min(_SLICE, max(0.0, deadline - time.monotonic())))
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(child.args, timeout) from None
+
+
 def _communicate_threads(child: subprocess.Popen, timeout: float, stdout_limit: int) -> tuple[str, str]:
     """`_communicate` for Windows, where selectors cannot wait on pipes: one reader thread per stream.
-    The stdout reader stops one chunk past the limit, so joining it first never waits past that."""
+    The stdout reader stops one chunk past the limit, so joining it first never waits past that.
+    Joins run in slices so that Ctrl+C lands."""
     deadline = time.monotonic() + timeout
     stdout, stderr = bytearray(), bytearray()
 
@@ -197,7 +211,8 @@ def _communicate_threads(child: subprocess.Popen, timeout: float, stdout_limit: 
     for reader in readers:
         reader.start()
     for reader in readers:
-        reader.join(max(0.0, deadline - time.monotonic()))
+        while reader.is_alive() and (remaining := deadline - time.monotonic()) > 0:
+            reader.join(min(_SLICE, remaining))
         if len(stdout) > stdout_limit:
             raise Overflow(f"more than {stdout_limit} bytes on stdout")
         if reader.is_alive():
