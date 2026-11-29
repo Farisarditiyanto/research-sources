@@ -19,9 +19,10 @@ def test_interrupt_kills_and_reaps_subprocess_group(monkeypatch):
                             stderr=SimpleNamespace(close=lambda: events.append(("close", "stderr"))),
                             wait=lambda: events.append(("wait",)))
     monkeypatch.setattr(proc.subprocess, "Popen", lambda *args, **kwargs: child)
-    monkeypatch.setattr(proc.os, "killpg", lambda pid, signal: events.append(("killpg", pid, signal)))
+    monkeypatch.setattr(proc, "_Job", lambda child: None)
+    monkeypatch.setattr(proc, "_kill", lambda child, job: events.append(("kill", child.pid)))
 
     with pytest.raises(KeyboardInterrupt):
         proc.run(["test-command"], 10)
-    assert events == [("communicate", 10), ("killpg", child.pid, proc.signal.SIGKILL), ("close", "stdout"),
+    assert events == [("communicate", 10), ("kill", child.pid), ("close", "stdout"),
                       ("close", "stderr"), ("wait",)]

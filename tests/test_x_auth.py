@@ -2,6 +2,7 @@ import os
 
 import pytest
 
+from rsrc.channels.x import auth
 from rsrc.channels.x.auth import CookieError, load_cookies
 
 
@@ -40,6 +41,7 @@ def test_env_var_selects_file_path(tmp_path):
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     return tmp_path
 
 
@@ -69,7 +71,8 @@ def test_retired_override_variable_is_ignored(home, retired):
         load_cookies({retired.var: str(elsewhere)})
 
 
-def test_group_readable_file_is_refused_without_leaking_values(tmp_path):
+def test_group_readable_file_is_refused_without_leaking_values(tmp_path, monkeypatch):
+    monkeypatch.setattr(auth, "MODE_CHECKED", True)  # off on Windows, where chmod sets no group bits
     path = write_env(tmp_path, "AUTH_TOKEN=SECRET-TOK\nCT0=SECRET-CSRF\n", mode=0o640)
     with pytest.raises(CookieError) as exc:
         load_cookies({}, path)

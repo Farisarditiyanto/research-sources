@@ -1,12 +1,14 @@
 """`rsrc check` through rsrc.cli.main with fake cookies, runner and transport."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from rsrc import cli, proc
 from rsrc.channels import check
+from rsrc.channels.x import auth
 from rsrc.envelope import ITEM_KEYS
 
 TOKEN = "SENTINELAUTHTOKEN0123"
@@ -57,6 +59,11 @@ class FakeTransport:
     def __call__(self, method, url, headers, body):
         self.urls.append(url)
         return self.responses.pop(0)
+
+
+def reported_mode(mode: int) -> str:
+    """The `file_mode` check reports: Windows shows 0o666 for any writable file."""
+    return "666" if os.name == "nt" else f"{mode:o}"
 
 
 def cookie_file(tmp_path: Path, mode=0o600, text=f"AUTH_TOKEN={TOKEN}\nCT0={CT0}\n") -> Path:
@@ -138,7 +145,7 @@ def test_all_healthy_checks_every_channel_without_any_x_or_reddit_request(rsrc, 
     assert ego[:3] == ["ego-browser", "nodejs", "-e"] and "goto" not in ego[3] and "reddit.com" not in ego[3]
 
     x = out["items"][0]
-    assert x["raw"]["file_mode"] == "600" and x["raw"]["env_keys"] == [] and x["raw"]["x_graphql"] == "ready"
+    assert x["raw"]["file_mode"] == reported_mode(0o600) and x["raw"]["env_keys"] == [] and x["raw"]["x_graphql"] == "ready"
     assert x["raw"]["live"] is None
     assert "absent" in x["raw"]["query_id_cache"]["state"]
     assert [a["backend"] for a in out["meta"]["attempts"]] == ["ego-browser", "algolia",
@@ -290,12 +297,13 @@ def test_cookies_from_environment_are_reported_by_key_only(rsrc, tmp_path):
     assert_no_secret_in_files(tmp_path)
 
 
-def test_cookie_file_readable_by_others_is_config(rsrc, tmp_path):
+def test_cookie_file_readable_by_others_is_config(rsrc, tmp_path, monkeypatch):
+    monkeypatch.setattr(auth, "MODE_CHECKED", True)  # off on Windows, where chmod sets no group bits
     path = cookie_file(tmp_path, mode=0o644)
     code, out = rsrc(["x"], environ={"RSRC_X_ENV": str(path), "XDG_CACHE_HOME": str(tmp_path / "cache")})
     assert code == 2 and out["error"]["code"] == "config"
     assert out["meta"]["sources"] == {"x": "config"}
-    assert "chmod 600" in out["items"][0]["text"] and out["items"][0]["raw"]["file_mode"] == "644"
+    assert "chmod 600" in out["items"][0]["text"] and out["items"][0]["raw"]["file_mode"] == reported_mode(0o644)
     assert_no_secret_in_files(tmp_path, path)
 
 
@@ -309,6 +317,7 @@ def test_query_id_cache_state_is_reported(rsrc, environ, tmp_path):
 
 def test_x_reports_its_default_paths_under_rsrc_names(rsrc, monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     code, out = rsrc(["x"], environ={})
     raw = out["items"][0]["raw"]
     assert code == 0
@@ -413,7 +422,8 @@ def test_hn_probe_without_a_response_is_network_error(rsrc, environ):
 
 # every channel failing
 
-def test_every_channel_failing_reports_the_first_failure(rsrc, tmp_path):
+def test_every_channel_failing_reports_the_first_failure(rsrc, tmp_path, monkeypatch):
+    monkeypatch.setattr(auth, "MODE_CHECKED", True)  # off on Windows, where chmod sets no group bits
     environ = {"RSRC_X_ENV": str(cookie_file(tmp_path, mode=0o644)), "XDG_CACHE_HOME": str(tmp_path / "cache")}
     code, out = rsrc([], environ=environ, runner=FakeRunner(proc.Missing("ego-browser")),
                      transport=FakeTransport(*((503, b""),) * 7))
