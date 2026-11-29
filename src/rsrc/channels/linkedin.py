@@ -1,15 +1,16 @@
-"""Read the structured data on one public LinkedIn post page."""
+"""Read the structured data on one public LinkedIn post or profile page."""
 import json
 import re
 import time
 from datetime import datetime
 from html.parser import HTMLParser
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from rsrc import envelope as env, http
 
 BACKEND = "linkedin-public"
 WAIT = "Wait before making another LinkedIn request."
+PREVIEW_AGENT = "facebookexternalhit/1.1"
 
 
 class Failure(http.HttpError):
@@ -22,7 +23,7 @@ def target(value):
     try:
         u = urlsplit(value)
         path = unquote(u.path).rstrip("/")
-        host_ok = re.fullmatch(r"(?:(?:www|[a-z]{2})\.)?linkedin\.com", u.netloc, re.I)
+        host_ok = re.fullmatch(r"(?:(?:www|[a-z]{2})\.)?linkedin\.com", u.netloc, re.I | re.ASCII)
         m = re.fullmatch(r"/posts/[\w-]*?(activity|ugcPost|share)-(\d{19})(?:-[\w-]+)?", path, re.ASCII)
         m = m or re.fullmatch(r"/feed/update/urn:li:(activity|ugcPost|share):(\d{19})", path)
         if u.scheme == "https" and host_ok and m:
@@ -32,18 +33,35 @@ def target(value):
     raise Failure("usage", "This command reads posts. Supply a LinkedIn post or feed update URL.")
 
 
+def profile_target(value):
+    try:
+        u = urlsplit(value)
+        host_ok = re.fullmatch(r"(?:(?:www|[a-z]{2})\.)?linkedin\.com", u.netloc, re.I | re.ASCII)
+        m = re.fullmatch(r"/in/([^/?#]{3,100})", unquote(u.path).rstrip("/"))
+        if u.scheme == "https" and host_ok and m:
+            return m[1]
+    except ValueError:
+        pass
+    raise Failure("usage", "This command reads profiles. Supply a LinkedIn profile URL (https://www.linkedin.com/in/NAME).")
+
+
 def register(subparsers):
-    p = subparsers.add_parser("linkedin", help="read a LinkedIn post")
+    p = subparsers.add_parser("linkedin", help="read a LinkedIn post or profile")
     actions = p.add_subparsers(dest="action", required=True)
     read = actions.add_parser("read")
     read.add_argument("url")
     read.set_defaults(run=run)
+    profile = actions.add_parser("profile")
+    profile.add_argument("url")
+    profile.set_defaults(run=run_profile)
 
 
 class PostPage(HTMLParser):
     def __init__(self):
         super().__init__()
         self.posts = []
+        self.people = []
+        self.meta = {}
         self.cards = []
         self.page_key = self.title = self.canonical = ""
         self.capture = None
@@ -58,6 +76,8 @@ class PostPage(HTMLParser):
             self.canonical = string(attrs.get("href"))
         elif tag == "meta" and attrs.get("name") == "pageKey":
             self.page_key = attrs.get("content") or ""
+        elif tag == "meta" and (attrs.get("property") or attrs.get("name")):
+            self.meta[attrs.get("property") or attrs.get("name")] = string(attrs.get("content"))
         elif tag == "article" and "main-feed-activity-card" in string(attrs.get("class")).split():
             self.cards.append(attrs)
 
@@ -73,6 +93,10 @@ class PostPage(HTMLParser):
                 post = json.loads(data)
             except ValueError:
                 return
+            graph = post.get("@graph") if isinstance(post, dict) else None
+            for record in graph if isinstance(graph, list) else []:
+                if isinstance(record, dict) and record.get("@type") == "Person":
+                    self.people.append(record)
             # LinkedIn labels posts with several schema types (SocialMediaPosting, VideoObject,
             # DiscussionForumPosting). The record that names a post address is the post.
             if isinstance(post, dict) and isinstance(post.get("@type"), str):
@@ -118,29 +142,44 @@ def counts(record):
     return result
 
 
-def parse(status, headers, body, identity):
+def refuse(status, headers):
+    """Raise for the answers a post and a profile share: LinkedIn's 999 block and HTTP refusals."""
     if status == 999:
         raise http.Blocked(f"LinkedIn refused access (HTTP 999). {WAIT}")
     http.raise_refusal(status, b"", "LinkedIn", WAIT)
     location = headers.get("Location", "").lower()
     if 300 <= status < 400:
-        if "/signup/cold-join" in location:
-            # Measured: LinkedIn sends a logged-out reader here for an ID with no public post.
-            raise http.NotFound(f"LinkedIn has no public post with this ID: it redirected to sign-up (HTTP {status}). "
-                                "The post is missing or not public.")
-        if any(part in location for part in ("/login", "/authwall", "/uas/")):
+        try:
+            path = urlsplit(location).path
+        except ValueError:
+            raise http.Blocked(f"LinkedIn redirected to an unreadable address (HTTP {status}). {WAIT}") from None
+        if re.match(r"/(?:login|authwall|uas)(?:/|$)", path):
             raise http.AuthError(f"LinkedIn redirected to sign-in (HTTP {status}). {WAIT}")
-        raise http.Blocked(f"LinkedIn redirected the post request (HTTP {status}). {WAIT}")
-    page = PostPage()
-    page.feed(body.decode("utf-8", "replace"))
-    page.close()
-    wall_title = page.title if page.page_key != "d_public_post" else ""
+    return location
+
+
+def walls(page):
+    wall_title = page.title if page.page_key not in ("d_public_post", "public_profile_v3_desktop") else ""
     marker = (page.page_key + " " + wall_title).lower()
     if any(word in page.page_key.lower() for word in ("authwall", "login", "signup")) or re.match(
             r"(linkedin (?:login|sign in)|sign in|log in)", wall_title.strip(), re.I):
         raise http.AuthError(f"LinkedIn returned a sign-in wall. {WAIT}")
     if any(word in marker for word in ("checkpoint", "challenge", "security verification", "captcha")):
         raise http.Blocked(f"LinkedIn returned a challenge. {WAIT}")
+
+
+def parse(status, headers, body, identity):
+    location = refuse(status, headers)
+    if 300 <= status < 400:
+        if "/signup/cold-join" in location:
+            # Measured: LinkedIn sends a logged-out reader here for an ID with no public post.
+            raise http.NotFound(f"LinkedIn has no public post with this ID: it redirected to sign-up (HTTP {status}). "
+                                "The post is missing or not public.")
+        raise http.Blocked(f"LinkedIn redirected the post request (HTTP {status}). {WAIT}")
+    page = PostPage()
+    page.feed(body.decode("utf-8", "replace"))
+    page.close()
+    walls(page)
     if status in (404, 410):
         raise http.NotFound(f"LinkedIn has no public post at this address (HTTP {status}).")
     if status != 200 or page.page_key != "d_public_post" or len(page.posts) != 1:
@@ -211,4 +250,87 @@ def run(args, ctx):
     if client.requests_made:
         attempts.append(env.attempt(BACKEND, error["code"] if error else "ok", 1, env.elapsed_ms(start)))
     return env.envelope("linkedin", "read", None, BACKEND if attempts else None, items, error=error,
+                        meta={"attempts": attempts, "notes": notes})
+
+
+def listed(value):
+    """JSON-LD gives a lone record as an object and several as a list."""
+    return value if isinstance(value, list) else [value] if value else []
+
+
+def parse_profile(status, headers, body, slug):
+    refuse(status, headers)
+    if 300 <= status < 400:
+        raise http.Blocked(f"LinkedIn redirected the profile request (HTTP {status}). {WAIT}")
+    page = PostPage()
+    page.feed(body.decode("utf-8", "replace"))
+    page.close()
+    walls(page)
+    if status in (404, 410):
+        raise http.NotFound(f"LinkedIn has no public profile at this address (HTTP {status}). "
+                            "The profile is missing or hidden from logged-out readers.")
+    if status >= 500 or not body.lstrip().startswith(b"<"):
+        raise http.HttpError(f"LinkedIn failed to answer the profile request (HTTP {status}).")
+    if status != 200 or page.page_key != "public_profile_v3_desktop" or len(page.people) != 1:
+        if page.page_key != "public_profile_v3_desktop":
+            raise http.Blocked(f"LinkedIn returned a page without a readable public profile (HTTP {status}). {WAIT}")
+        raise http.HttpError(f"LinkedIn returned a profile page this reader could not parse (HTTP {status}).")
+    person = page.people[0]
+    try:
+        named = {profile_target(value).lower() for value in (page.canonical, string(person.get("url"))) if value}
+        canonical = profile_target(page.canonical or string(person.get("url")))
+    except Failure:
+        raise http.HttpError("The profile page has no identifiable address.") from None
+    if named != {slug.lower()}:
+        raise Failure("url_mismatch", "The public page identifies a different profile.")
+    name = string(person.get("name"))
+    if not name:
+        raise http.HttpError("The public profile lacks a name.")
+    address = person.get("address") if isinstance(person.get("address"), dict) else {}
+    jobs = [{"name": string(org.get("name")) or None, "url": string(org.get("url")) or None,
+             "location": string(org.get("location")) or None}
+            for org in listed(person.get("worksFor")) if isinstance(org, dict)]
+    schools = []
+    for org in listed(person.get("alumniOf")):
+        if isinstance(org, dict):
+            role = org.get("member") if isinstance(org.get("member"), dict) else {}
+            schools.append({"name": string(org.get("name")) or None, "url": string(org.get("url")) or None,
+                            "start": role.get("startDate"), "end": role.get("endDate")})
+    image = person.get("image") if isinstance(person.get("image"), dict) else {}
+    connections = re.search(r"· ([\d,]+\+?) connections? on LinkedIn\. View [^·]*$", page.meta.get("description", ""))
+    raw = {"kind": "profile", "location": string(address.get("addressLocality")) or None,
+           "works_for": [job for job in jobs if job["name"] or job["url"]],
+           "education": [school for school in schools if any(school.values())],
+           "connections": connections[1] if connections else None,
+           "image": string(image.get("contentUrl")) or None}
+    engagement = {}
+    for stat in listed(person.get("interactionStatistic")):
+        count = stat.get("userInteractionCount") if isinstance(stat, dict) else None
+        if string(stat.get("interactionType") if isinstance(stat, dict) else "").endswith("/FollowAction") \
+                and type(count) is int and count >= 0:
+            engagement["followers"] = count
+    notes = ["A logged-out profile page shows no headline, and names only the first school; "
+             "other education entries carry years only."]
+    item = env.item(id=canonical, url=f"https://www.linkedin.com/in/{quote(canonical, safe='')}", author=name,
+                    title=string(page.meta.get("og:title")) or None, text=string(person.get("description")) or None,
+                    engagement=engagement, raw=raw, source="linkedin")
+    return [item], notes
+
+
+def run_profile(args, ctx):
+    transport = http.single_hop_transport if ctx.transport is http.urllib_transport else ctx.transport
+    client = http.Client(min_interval=3, max_requests=1, transport=transport)
+    start = time.monotonic()
+    items, notes, attempts, error = [], [], [], None
+    try:
+        slug = profile_target(args.url)
+        url = f"https://www.linkedin.com/in/{quote(slug, safe='')}"
+        # Measured Nov 2026: LinkedIn answers a link-preview crawler with the public profile and other agents with 999.
+        status, headers, body = client.request_with_headers("GET", url, {"User-Agent": PREVIEW_AGENT})
+        items, notes = parse_profile(status, headers, body, slug)
+    except http.HttpError as exc:
+        error = env.error(exc.code, str(exc))
+    if client.requests_made:
+        attempts.append(env.attempt(BACKEND, error["code"] if error else "ok", 1, env.elapsed_ms(start)))
+    return env.envelope("linkedin", "profile", None, BACKEND if attempts else None, items, error=error,
                         meta={"attempts": attempts, "notes": notes})

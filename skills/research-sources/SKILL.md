@@ -1,6 +1,6 @@
 ---
 name: research-sources
-description: Use for direct reads or searches web search misses on X/Twitter, LinkedIn posts, Instagram posts and reels, Reddit and Hacker News, YouTube videos and transcripts, or Apple App Store reviews. Also checks which sources work.
+description: Use for direct reads or searches web search misses on X/Twitter, LinkedIn posts and profiles, Instagram posts and reels, Reddit and Hacker News, YouTube videos and transcripts, or Apple App Store reviews. Also checks which sources work.
 ---
 
 # research-sources (`rsrc`)
@@ -28,6 +28,7 @@ Before your first command on a channel, read that channel's file. The files are 
 | One YouTube video: its details and its transcript | `rsrc youtube read URL_OR_ID [--words 5000]` | `references/youtube.md` |
 | App Store listings and written reviews in a storefront | `rsrc appstore search NAME [--country CC]`, `rsrc appstore read ID_OR_URL_OR_NAME [--country CC] [--sort helpful] [--limit N] [--max-requests N]` | `references/appstore.md` |
 | A public LinkedIn post and its comments | `rsrc linkedin read URL` | `references/linkedin.md` |
+| Who a LinkedIn profile belongs to: name, company, location, first school, followers | `rsrc linkedin profile URL` | `references/linkedin.md` |
 | A public Instagram post or reel and its media | `rsrc instagram read URL [--download DIR]` | `references/instagram.md` |
 | Which channels work right now | `rsrc check [CHANNEL …]` | "Act on the result" below |
 

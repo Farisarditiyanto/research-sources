@@ -51,7 +51,7 @@ Otherwise, copy the `skills/research-sources` folder into the folder your agent 
 | Reddit | `reddit read`, `reddit search` | [Ego Lite](https://lite.ego.app/), for search and live threads. Without it, `reddit read` uses the public [Arctic Shift](https://github.com/ArthurHeitmann/arctic_shift) archive |
 | Hacker News | `hn search`, `hn read` | None |
 | YouTube | `youtube search`, `youtube read` (details and transcript) | `yt-dlp`, and `deno` for `youtube read` and `check youtube` |
-| LinkedIn | `linkedin read` (public post and comments) | None |
+| LinkedIn | `linkedin read` (public post and comments), `linkedin profile` (public profile summary) | None |
 | Instagram | `instagram read` (public posts and reels, with optional media downloads) | [Ego Lite](https://lite.ego.app/), and `curl` for downloads |
 | App Store | `appstore search`, `appstore read` (listing and reviews) | None |
 
@@ -69,7 +69,7 @@ Each command starts with `rsrc`, and `--help` lists its flags. On a Mac with Hom
 | Reddit threads without Ego Lite | The public [Arctic Shift](https://github.com/ArthurHeitmann/arctic_shift) archive. No request goes to Reddit | No |
 | Hacker News | The public Algolia HN API | No |
 | YouTube | `yt-dlp` on your machine | No |
-| LinkedIn | One HTTPS request for the public post page, with no cookies | No |
+| LinkedIn | One HTTPS request for the public post or profile page, with no cookies | No |
 | Instagram | Instagram's public post metadata and [FastDL](https://fastdl.app/) in an Ego Lite task space | No Instagram account |
 | App Store | Apple's public storefront and review feed | No |
 

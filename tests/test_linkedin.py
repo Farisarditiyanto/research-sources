@@ -103,3 +103,116 @@ def test_unparsed_post_page_is_not_a_block(capsys):
     code, out, _ = read(capsys, URL, (200, page))
     assert code == 1 and out["error"]["code"] == "upstream_error" and not out["items"]
 
+
+
+PROFILE = (FIX / "linkedin_profile.html").read_bytes()
+PROFILE_URL = "https://ca.linkedin.com/in/alex-example-12345/?trk=example"
+
+
+def read_profile(capsys, url, answer):
+    calls = []
+
+    def send(method, address, headers, body):
+        calls.append(address)
+        assert method == "GET" and headers == {"User-Agent": "facebookexternalhit/1.1"} and body is None
+        return answer
+
+    ctx = cli.Context(environ={}, transport=send, runner=lambda *_: pytest.fail("opened browser"))
+    code = cli.main(["linkedin", "profile", url], ctx)
+    return code, json.loads(capsys.readouterr().out), calls
+
+
+def test_profile(capsys):
+    code, out, calls = read_profile(capsys, PROFILE_URL, (200, PROFILE))
+    assert code == 0 and calls == ["https://www.linkedin.com/in/alex-example-12345"]
+    [person] = out["items"]
+    assert person["id"] == "alex-example-12345" and person["author"] == "Alex Example"
+    assert person["url"] == "https://www.linkedin.com/in/alex-example-12345"
+    assert person["title"] == "Alex Example - Example Labs | LinkedIn"
+    assert person["text"] == "Building agents for everyone." and person["engagement"] == {"followers": 2607}
+    raw = person["raw"]
+    assert raw["location"] == "San Francisco, California, United States" and raw["connections"] == "500+"
+    assert raw["works_for"] == [{"name": "Example Labs", "url": "https://www.linkedin.com/company/example-labs",
+                                 "location": "Singapore, Singapore"}]
+    assert [school["name"] for school in raw["education"]] == ["Example University", None]
+    assert raw["education"][0]["start"] == 2018 and raw["education"][1]["end"] == 2018
+    assert raw["image"] == "https://media.example.test/profile.jpg"
+    assert "no headline" in out["meta"]["notes"][0]
+
+
+@pytest.mark.parametrize("url", [URL, "https://linkedin.com/company/x", "https://linkedin.com/in/",
+                                 "https://linkedin.com/in/alex/details/experience", "http://linkedin.com/in/alex",
+                                 "https://linkedin.com.evil.test/in/alex"])
+def test_profile_rejects_before_request(capsys, url):
+    code, out, calls = read_profile(capsys, url, (200, PROFILE))
+    assert code == 2 and out["error"]["code"] == "usage" and not calls
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ((404, (FIX / "linkedin_profile_missing.html").read_bytes()), "not_found"),
+    ((999, b""), "blocked"), ((429, b""), "rate_limited"), ((403, b""), "blocked"),
+    ((302, {"Location": "https://www.linkedin.com/authwall?trk=x"}, b""), "auth_failed"),
+    ((301, {"Location": "https://www.linkedin.com/in/alex-example-12345/"}, b""), "blocked"),
+    ((200, b"<title>Sign in | LinkedIn</title>"), "auth_failed"),
+    ((200, b"<html>"), "blocked"),
+    ((200, PROFILE.replace(b'"@type":"Person","address"', b'"@type":"Thing","address"')), "upstream_error"),
+    ((200, PROFILE.replace(b"in/alex-example-12345", b"in/someone-else")), "url_mismatch"),
+])
+def test_profile_unreadable(capsys, answer, expected):
+    code, out, calls = read_profile(capsys, PROFILE_URL, answer)
+    assert code == 1 and len(calls) == 1 and not out["items"] and out["error"]["code"] == expected
+
+
+@pytest.mark.parametrize("old,new", [
+    (b'"sameAs":"https://www.linkedin.com/in/alex-example-12345","url":"https://www.linkedin.com/in/alex-example-12345"',
+     b'"sameAs":"https://www.linkedin.com/in/alex-example-12345","url":"https://www.linkedin.com/in/someone-else"'),
+])
+def test_profile_record_names_other_person(capsys, old, new):
+    code, out, _ = read_profile(capsys, PROFILE_URL, (200, PROFILE.replace(old, new)))
+    assert code == 1 and out["error"]["code"] == "url_mismatch"
+
+
+def test_profile_lone_records_and_counts(capsys):
+    page = PROFILE.replace(b'"worksFor":[{', b'"worksFor":{').replace(b'"member":{"@type":"OrganizationRole"}},{"@type":"Organization","location":"Shanghai, China","member":{"@type":"OrganizationRole"}}]', b'"member":{"@type":"OrganizationRole"}}')
+    page = page.replace(b"Building agents for everyone. \xc2\xb7 Experience", b"Made 20 connections at a conference. \xc2\xb7 Experience")
+    page = page.replace(b'"interactionType":"https://schema.org/FollowAction"', b'"interactionType":"https://schema.org/LikeAction"')
+    page = page.replace(b'"member":{"@type":"OrganizationRole","startDate":2014,"endDate":2018}', b'"member":{"@type":"OrganizationRole","endDate":2018}')
+    code, out, _ = read_profile(capsys, PROFILE_URL, (200, page))
+    raw = out["items"][0]["raw"]
+    assert code == 0 and raw["works_for"][0]["name"] == "Example Labs" and raw["connections"] == "500+"
+    assert raw["education"][1]["end"] == 2018 and out["items"][0]["engagement"] == {}
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ((502, b""), "upstream_error"),
+    ((301, {"Location": "https://www.linkedin.com/in/loginov/"}, b""), "blocked"),
+])
+def test_profile_errors_not_mistaken(capsys, answer, expected):
+    code, out, _ = read_profile(capsys, PROFILE_URL, answer)
+    assert code == 1 and out["error"]["code"] == expected
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ((503, b'<meta name="pageKey" content="error">'), "upstream_error"),
+    ((200, b""), "upstream_error"),
+    ((302, {"Location": "https://[bad/"}, b""), "blocked"),
+    ((200, {"Location": "https://[bad/"}, PROFILE), None),
+])
+def test_profile_odd_answers(capsys, answer, expected):
+    code, out, _ = read_profile(capsys, PROFILE_URL, answer)
+    assert (out["error"] or {}).get("code") == expected
+
+
+def test_profile_quotes_slug_and_rejects_lookalike_host(capsys):
+    page = PROFILE.replace(b"alex-example-12345", "jos\u00e9".encode())
+    code, out, calls = read_profile(capsys, "https://www.linkedin.com/in/jos%C3%A9", (200, page))
+    assert code == 0 and calls == ["https://www.linkedin.com/in/jos%C3%A9"]
+    assert out["items"][0]["url"] == "https://www.linkedin.com/in/jos%C3%A9"
+    code, out, calls = read_profile(capsys, "https://l\u0131nkedin.com/in/alex", (200, PROFILE))
+    assert code == 2 and not calls
+
+
+def test_profile_connections_from_linkedin_suffix(capsys):
+    page = PROFILE.replace(b"Building agents for everyone. \xc2\xb7 Experience", b"Hi \xc2\xb7 10 connections on LinkedIn \xc2\xb7 Experience")
+    _, out, _ = read_profile(capsys, PROFILE_URL, (200, page))
+    assert out["items"][0]["raw"]["connections"] == "500+"
