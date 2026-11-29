@@ -8,8 +8,6 @@ body:
       value: |
         Open the issue before you write the code, so you learn whether the change fits before you spend the time.
 
-        `rsrc` stays free to run. A request is out of scope when it needs an API key, a paid service or a proxy. [CONTRIBUTING.md](https://github.com/SamuelZ12/research-sources/blob/main/CONTRIBUTING.md#what-rsrc-does-not-take) lists the rest.
-
   - type: textarea
     id: need
     attributes:
@@ -22,12 +20,4 @@ body:
     id: route
     attributes:
       label: How it could be read
-      description: The public endpoint, page or tool that returns this without an API key, and whether it needs a login. Leave empty if you do not know.
-
-  - type: checkboxes
-    id: scope
-    attributes:
-      label: Scope
-      options:
-        - label: This needs no API key, paid service or proxy.
-          required: true
+      description: The public endpoint, page or tool that returns this, and whether it needs a login. Leave empty if you do not know.

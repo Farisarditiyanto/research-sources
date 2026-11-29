@@ -18,7 +18,7 @@ Title: a conventional commit in plain words, such as "fix(x): skip reply chains 
 ## Checklist
 
 - [ ] `uv run pytest -q` passes, and the new behaviour has a test on a recorded answer in `tests/fixtures/`.
-- [ ] No new runtime dependency, API key, paid service or proxy.
+- [ ] No new runtime dependency.
 - [ ] No cookie, token or account ID in source, fixtures or output. New fixtures hold public data only.
 - [ ] No skipped test and no suppression (`# noqa`, `# type: ignore`, `pytest.mark.skip`).
 
