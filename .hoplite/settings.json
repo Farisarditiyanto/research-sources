@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scripts": {
+    "setup": {
+      "enabled": true,
+      "command": "uv sync --locked"
+    },
+    "check": {
+      "enabled": true,
+      "command": "if [ \"$(id -u)\" -eq 0 ]; then u=$(id -u hoplite >/dev/null 2>&1 && echo hoplite || echo nobody); t=$(mktemp -d); trap 'rm -rf \"$t\"' EXIT; chown \"$u\" \"$t\"; runuser -u \"$u\" -- env PATH=\"$PATH\" TMPDIR=\"$t\" .venv/bin/python -m pytest -q -o cache_dir=\"$t/cache\"; else uv run pytest -q; fi"
+    }
+  }
+}
