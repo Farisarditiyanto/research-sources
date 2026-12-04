@@ -144,3 +144,26 @@ def test_exception_finishes_owned_space(monkeypatch, during_execute):
             session.page("q", "Latest", None, 20)
             raise RuntimeError("between pages")
     assert len(calls) == 2 and "task.finish" in calls[-1]
+
+
+def test_browser_output_with_unicode_line_separators_is_not_truncated(run_x, monkeypatch):
+    doc = json.loads((FIXTURES / "x_graphql_latest.json").read_text())
+    timeline = doc["data"]["search_by_raw_query"]["search_timeline"]["timeline"]
+    tweets = [entry["content"]["itemContent"]["tweet_results"]["result"]
+              for instruction in timeline["instructions"] for entry in instruction.get("entries", [])
+              if "tweet_results" in entry["content"].get("itemContent", {})]
+    tweet = json.loads(json.dumps(tweets[0]))
+    tweet["legacy"]["full_text"] = "line one\u2028line two\u2029line three\u0085end"
+    # Node's JSON.stringify leaves U+2028, U+2029 and U+0085 raw on the RSRC_X line.
+    raw_line = "RSRC_X " + json.dumps({"tweets": [tweet], "cursor": None}, ensure_ascii=False) + "\n"
+
+    def fake_run(argv, **kwargs):
+        if kwargs.get("input", "").startswith("const INPUT"):
+            return subprocess.CompletedProcess(argv, 0, "", raw_line)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    code, result, _ = run_x(["search", "q", "--backend", "x-browser"], None)
+    assert code == 0 and result["ok"] is True and result["error"] is None
+    assert len(result["items"]) == 1
+    assert result["items"][0]["text"] == "line one\u2028line two\u2029line three\u0085end"
