@@ -597,6 +597,43 @@ def test_failed_direct_caption_get_returns_an_error_without_a_retry(rsrc, captio
     assert len(calls) == len(fake.calls) == 1 and out["items"][0]["text"] is None
 
 
+def test_oversized_direct_caption_with_content_length_fails_without_ytdlp_fallback(rsrc, monkeypatch):
+    import http.client
+
+    body = b"WEBVTT\n\n" + b"x" * (youtube.MAX_CAPTION + 100)
+    raw_http = f"HTTP/1.1 200 OK\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body
+
+    class FakeSocket:
+        def makefile(self, mode):
+            return io.BytesIO(raw_http)
+
+        def settimeout(self, timeout):
+            pass
+
+    class Connection:
+        def __init__(self, host, timeout):
+            self.sock = FakeSocket()
+
+        def request(self, method, target, headers):
+            pass
+
+        def getresponse(self):
+            resp = http.client.HTTPResponse(self.sock)
+            resp.begin()
+            return resp
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(youtube, "getproxies", lambda: {})
+    monkeypatch.setattr(youtube.http.client, "HTTPSConnection", Connection)
+    fake = FakeRunner(ok(with_caption_url(META_UPLOADED, "subtitles", "en")), caption_run(body.decode()))
+    code, out = rsrc(["read", UPLOADED], fake)
+    assert code == 1 and out["ok"] is False and out["error"]["code"] == "upstream_error"
+    assert "size limit" in out["error"]["message"]
+    assert len(fake.calls) == 1 and out["items"][0]["text"] is None
+
+
 @pytest.mark.parametrize("status,body", [
     (403, ""), (500, ""), (200, "<html>wrong response</html>"),
 ])
